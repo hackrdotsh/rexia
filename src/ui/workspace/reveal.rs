@@ -164,7 +164,7 @@ impl Workspace {
         }
     }
 
-    fn pointer_on_sidebar(&self, at: Point<Pixels>) -> bool {
+    pub(super) fn pointer_on_sidebar(&self, at: Point<Pixels>) -> bool {
         let (left, top, right, bottom) = self.sidebar_rest();
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         x >= left - SLACK && x <= right + SLACK && y >= top - SLACK && y <= bottom + SLACK
@@ -186,6 +186,10 @@ impl Workspace {
             return;
         }
         if interface.sidebar_behavior != SidebarBehavior::Hover {
+            return;
+        }
+        // A floating tab strip under the pointer keeps it: one floats at a time.
+        if self.reveal.strip && self.pointer_on_strip(at) {
             return;
         }
         let reach = interface.reveal_distance.max(1.);
@@ -218,9 +222,13 @@ impl Workspace {
     }
 
     /// Float the sidebar in or out, sliding from or to its edge unless motion is off.
-    fn set_floating(&mut self, shown: bool, cx: &mut Context<Self>) {
+    pub(super) fn set_floating(&mut self, shown: bool, cx: &mut Context<Self>) {
         if self.reveal.sidebar == shown {
             return;
+        }
+        // One floats at a time: the tab strip goes as the sidebar comes.
+        if shown {
+            self.set_strip(false, cx);
         }
         self.reveal.sidebar = shown;
         // The glow dissipates slowly under the sidebar, and comes back faint after it.

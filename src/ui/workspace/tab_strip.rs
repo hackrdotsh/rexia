@@ -46,11 +46,11 @@ impl Workspace {
     }
 
     /// The pointer is where the floating strip rests, or near it.
-    fn pointer_on_strip(&self, at: Point<Pixels>) -> bool {
+    pub(super) fn pointer_on_strip(&self, at: Point<Pixels>) -> bool {
         let area = self.area;
         let (x, y) = (f32::from(at.x), f32::from(at.y));
-        let (left, top) = (f32::from(area.left()), f32::from(area.top()));
-        let right = f32::from(area.right());
+        let top = f32::from(area.top());
+        let (left, right) = (f32::from(area.left()), f32::from(area.right()));
         x >= left && x <= right && y >= top - SLACK && y <= top + self.sidebar_bar_height() + SLACK
     }
 
@@ -85,6 +85,10 @@ impl Workspace {
         let interface = &self.settings.interface;
         let reach = interface.reveal_distance.max(1.);
         let across = at.x >= area.left() && at.x <= area.right();
+        // A floating sidebar under the pointer keeps it: one floats at a time.
+        if self.reveal.sidebar && self.pointer_on_sidebar(at) {
+            return;
+        }
         let near = f32::from(at.y - area.top());
         if across && (0. ..=reach).contains(&near) {
             self.set_strip(true, cx);
@@ -138,9 +142,13 @@ impl Workspace {
     }
 
     /// Float the strip in or out, sliding from or to the panes' top.
-    fn set_strip(&mut self, shown: bool, cx: &mut Context<Self>) {
+    pub(super) fn set_strip(&mut self, shown: bool, cx: &mut Context<Self>) {
         if self.reveal.strip == shown {
             return;
+        }
+        // One floats at a time: the sidebar goes as the strip comes.
+        if shown {
+            self.set_floating(false, cx);
         }
         self.reveal.strip = shown;
         // The glow dissipates slowly under the strip, and comes back faint after it.

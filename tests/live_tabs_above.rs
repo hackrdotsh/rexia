@@ -275,6 +275,54 @@ fn sessions_in_the_sidebar_and_their_tabs_above_the_panes() {
         !h.workspace(|ws| ws.tab_strip_revealed()),
         "leaving it lets it go"
     );
+    // With the sidebar on hover too, one floats at a time: over the floating sidebar the
+    // strip stays away, and either coming sends the other away.
+    h.cx.update(|cx| {
+        window
+            .update(cx, |ws, _, cx| {
+                ws.update_settings(
+                    |s| s.interface.sidebar_behavior = SidebarBehavior::Hover,
+                    cx,
+                )
+            })
+            .unwrap()
+    });
+    frames(&mut h, 200);
+    let shown =
+        |h: &mut Harness| h.workspace(|ws| (ws.sidebar_revealed(), ws.tab_strip_revealed()));
+    pointer(&mut h, point(px(10.), px(400.)));
+    assert_eq!(shown(&mut h), (true, false), "the sidebar floats in");
+    frames(&mut h, 400);
+    pointer(&mut h, point(px(150.), px(10.)));
+    assert_eq!(
+        shown(&mut h),
+        (true, false),
+        "over the sidebar, the strip stays away"
+    );
+    pointer(&mut h, point(px(600.), px(10.)));
+    assert_eq!(
+        shown(&mut h),
+        (false, true),
+        "the strip comes, and the sidebar goes"
+    );
+    frames(&mut h, 400);
+    pointer(&mut h, point(px(10.), px(400.)));
+    assert_eq!(shown(&mut h), (true, false), "and the other way around");
+    h.screenshot("tabs-above-one-at-a-time");
+    frames(&mut h, 600);
+    h.cx.update(|cx| {
+        window
+            .update(cx, |ws, _, cx| {
+                ws.update_settings(
+                    |s| s.interface.sidebar_behavior = SidebarBehavior::Always,
+                    cx,
+                )
+            })
+            .unwrap()
+    });
+    frames(&mut h, 200);
+    pointer(&mut h, point(area.center().x, area.top() + px(400.)));
+
     h.run("client.setting.interface.tab_strip_behavior", Value::Null);
     assert_eq!(
         h.workspace(|ws| ws.settings.interface.tab_strip_behavior),
