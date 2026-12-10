@@ -17,7 +17,9 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   panes, after its name, which opens Switch Session.
 - With the tabs above the panes, Settings › Interface › Sidebar › Tab strip:
   Always, or On hover, where the strip floats down over the panes when the
-  pointer nears their top. Its shortcut switches between the two.
+  pointer nears their top, as the sidebar does at its edge: the top glows and
+  bends toward the pointer first, and a translucent strip blurs the panes behind
+  it. Its shortcut switches between the two.
 
 ### Changed
 

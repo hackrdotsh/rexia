@@ -2,11 +2,16 @@
 //! lays them out: the selected session's name, which opens Switch Session, its tabs across
 //! one row that scrolls sideways, and New Tab. The tabs are the sidebar's own tab rows, so
 //! they select, close, drag and open their menus and hover cards the same way. The strip is
-//! always there, or, on hover, floats down over the panes when the pointer nears their top.
-use super::{SIDEBAR_HOVER, Workspace, motion, overlay, reveal::Slide};
+//! always there, or, on hover, floats down over the panes when the pointer nears their top,
+//! as the sidebar does at its edge: the top glows and bends toward the pointer first, and
+//! a translucent strip blurs the panes behind it.
+use super::{
+    SIDEBAR_HOVER, Workspace, motion, overlay,
+    reveal::{GLOW_STEP, Slide, glow_at},
+};
 use crate::{
     rex::host::HostModel,
-    settings::SidebarBehavior,
+    settings::{SidebarBehavior, SidebarEdge},
     ui::{components::small_icon_button, theme::Theme},
 };
 use gpui::{AnimationExt as _, AnyElement, Context, Pixels, Point, Window, div, prelude::*, px};
@@ -19,6 +24,11 @@ impl Workspace {
     /// The tab strip floats over the panes, shown when the pointer nears their top.
     pub(super) fn tab_strip_floats(&self) -> bool {
         self.tabs_above() && self.settings.interface.tab_strip_behavior != SidebarBehavior::Always
+    }
+
+    /// How strongly the panes' top glows for a strip shown on hover, for tests.
+    pub fn tab_strip_glow(&self) -> f32 {
+        self.reveal.strip_glow
     }
 
     /// Whether the floating tab strip is showing, for tests.
@@ -72,11 +82,59 @@ impl Workspace {
             return;
         }
         let area = self.area;
+        let interface = &self.settings.interface;
+        let reach = interface.reveal_distance.max(1.);
+        let across = at.x >= area.left() && at.x <= area.right();
         let near = f32::from(at.y - area.top());
-        let reach = self.settings.interface.reveal_distance.max(1.);
-        if at.x >= area.left() && at.x <= area.right() && (0. ..=reach).contains(&near) {
+        if across && (0. ..=reach).contains(&near) {
             self.set_strip(true, cx);
+            return;
         }
+        // Nearing the top, it glows there first, gathered where the pointer is.
+        let glow = if across && near >= 0. {
+            glow_at(near, reach, interface.glow_distance)
+        } else {
+            0.
+        };
+        let along = f32::from(at.x - area.left());
+        let followed = glow > 0. && (along - self.reveal.strip_glow_along).abs() >= GLOW_STEP;
+        if glow != self.reveal.strip_glow || followed {
+            self.reveal.strip_glow = glow;
+            self.reveal.strip_glow_along = along;
+            self.reveal.strip_edge_glow.aim(along, glow);
+            cx.notify();
+        }
+    }
+
+    /// The glow along the panes' top for a strip shown on hover, moved on to this frame;
+    /// while it's still moving, another frame is asked for.
+    pub(super) fn render_strip_glow(
+        &mut self,
+        theme: &Theme,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if !self.tab_strip_floats() {
+            return None;
+        }
+        let instant = cx.reduce_motion() || self.settings.interface.animation.duration().is_none();
+        if self
+            .reveal
+            .strip_edge_glow
+            .advance(std::time::Instant::now(), instant)
+        {
+            window.request_animation_frame();
+        }
+        if self.reveal.strip_edge_glow.gone() {
+            return None;
+        }
+        let length = f32::from(self.area.size.width);
+        let bend = self.settings.interface.bend_under_glow;
+        Some(
+            self.reveal
+                .strip_edge_glow
+                .render(SidebarEdge::Top, length, bend, theme),
+        )
     }
 
     /// Float the strip in or out, sliding from or to the panes' top.
@@ -85,6 +143,13 @@ impl Workspace {
             return;
         }
         self.reveal.strip = shown;
+        // The glow dissipates slowly under the strip, and comes back faint after it.
+        self.reveal.strip_glow = 0.;
+        if shown {
+            self.reveal.strip_edge_glow.dissipate();
+        } else {
+            self.reveal.strip_edge_glow.restore();
+        }
         self.reveal.strip_slide = self.next_slide(shown, cx);
         if let Some(slide) = self.reveal.strip_slide {
             cx.spawn(async move |this, cx| {
@@ -120,18 +185,23 @@ impl Workspace {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let strip = div()
+        let surface = div()
             .id("tab-strip-float")
             .occlude()
-            .absolute()
-            .top_0()
-            .left_0()
-            .right_0()
+            .w_full()
             .bg(self.sidebar_surface(theme))
             .border_b_1()
             .border_color(theme.overlay(0.14))
             .shadow_lg()
             .child(self.render_tab_strip(model, window, theme, cx));
+        // The blur goes first, so the strip's surface is drawn over what it blurred.
+        let strip = div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .children(self.backdrop_blur(px(0.)))
+            .child(surface);
         let Some(slide) = self.reveal.strip_slide.filter(Slide::running) else {
             return strip.into_any_element();
         };

@@ -20,7 +20,7 @@ const SLACK: f32 = 12.;
 /// The least room the glow has to brighten in before the sidebar floats in.
 const GLOW_ROOM: f32 = 8.;
 /// How far the pointer moves along the edge before the glow is aimed again.
-const GLOW_STEP: f32 = 2.;
+pub(super) const GLOW_STEP: f32 = 2.;
 /// The space between a floating sidebar and the window's edges.
 const FLOAT_MARGIN: f32 = 8.;
 
@@ -52,6 +52,11 @@ pub struct Reveal {
     pub strip: bool,
     /// The tab strip's last slide in or out, while it runs.
     pub strip_slide: Option<Slide>,
+    /// The glow along the panes' top as the pointer nears it, for a strip shown on hover:
+    /// how strong it should be, where it was last aimed, and its motion.
+    pub strip_glow: f32,
+    pub strip_glow_along: f32,
+    pub strip_edge_glow: EdgeGlow,
     /// The reveal keeps it until this moment, whatever the pointer does.
     pub until: Option<Instant>,
     /// How strongly the edge's swell should glow, from the pointer's nearness, 0 to 1.
@@ -355,26 +360,7 @@ impl Workspace {
             .shadow_lg()
             .child(self.track_bounds("sidebar-float".into(), cx))
             .child(content);
-        // Through a translucent panel, the panes behind it show blurred, as the compositor
-        // blurs what's behind a translucent window. The blur is asked of the renderer before
-        // the panel's surface is drawn over it.
-        let blur = (self.settings.interface.sidebar_opacity() < 1.).then(|| {
-            canvas(
-                |_, _, _| {},
-                move |bounds, _, window, _| {
-                    window.paint_quad(quad(
-                        bounds,
-                        Corners::all(radius),
-                        gpui::black(),
-                        Edges::default(),
-                        gpui_wgpu::backdrop_blur_marker(),
-                        BorderStyle::Solid,
-                    ));
-                },
-            )
-            .absolute()
-            .inset_0()
-        });
+        let blur = self.backdrop_blur(radius);
         let panel = div()
             .absolute()
             .map(|d| match edge {
@@ -413,6 +399,31 @@ impl Workspace {
                 },
             )
             .into_any_element()
+    }
+
+    /// Through a translucent floating panel, the panes behind it show blurred, as the
+    /// compositor blurs what's behind a translucent window. Placed before the panel's
+    /// surface, it asks the renderer to blur what's under it first; `radius` rounds it as
+    /// the panel is.
+    pub(super) fn backdrop_blur(&self, radius: Pixels) -> Option<AnyElement> {
+        (self.settings.interface.sidebar_opacity() < 1.).then(|| {
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| {
+                    window.paint_quad(quad(
+                        bounds,
+                        Corners::all(radius),
+                        gpui::black(),
+                        Edges::default(),
+                        gpui_wgpu::backdrop_blur_marker(),
+                        BorderStyle::Solid,
+                    ));
+                },
+            )
+            .absolute()
+            .inset_0()
+            .into_any_element()
+        })
     }
 
     /// The glow on a hover sidebar's edge, moved on to this frame; while it's still moving,
@@ -484,7 +495,7 @@ impl Workspace {
 
 /// The edge's glow with the pointer `distance` from it: none from `start` out, growing to
 /// full at the reveal distance `reach`, in steps of 5% so small moves don't redraw.
-fn glow_at(distance: f32, reach: f32, start: f32) -> f32 {
+pub(super) fn glow_at(distance: f32, reach: f32, start: f32) -> f32 {
     let outer = start.max(reach + GLOW_ROOM);
     let glow = ((outer - distance) / (outer - reach)).clamp(0., 1.);
     (glow * 20.).round() / 20.

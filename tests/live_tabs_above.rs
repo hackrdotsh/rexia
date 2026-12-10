@@ -205,15 +205,71 @@ fn sessions_in_the_sidebar_and_their_tabs_above_the_panes() {
         (area.top() < px(20.)).then_some(area)
     });
     assert!(!h.workspace(|ws| ws.tab_strip_revealed()));
+    // Nearing the top, it glows there first.
+    pointer(&mut h, point(area.center().x, area.top() + px(60.)));
+    let glow = h.workspace(|ws| ws.tab_strip_glow());
+    assert!(
+        glow > 0. && glow < 1.,
+        "the top glows as the pointer nears: {glow}"
+    );
     pointer(&mut h, point(area.center().x, area.top() + px(10.)));
     assert!(
         h.workspace(|ws| ws.tab_strip_revealed()),
         "near the top it floats in"
     );
+    // It slides down from above the panes into place.
+    frames(&mut h, 32);
+    let sliding = h.wait_ui("the strip sliding in", |ws| ws.element_bounds("tab-strip"));
+    assert!(sliding.top() < area.top(), "it starts above: {sliding:?}");
     frames(&mut h, 500);
     let floating = h.wait_ui("the floating strip", |ws| ws.element_bounds("tab-strip"));
     assert!(floating.top() <= area.top() + px(1.), "over the panes' top");
     h.screenshot("tabs-above-hover");
+    // Translucent, it shows the panes behind it blurred.
+    let window_handle = h.window;
+    let set_opacity = |h: &mut Harness, opacity: f32| {
+        h.cx.update(|cx| {
+            window_handle
+                .update(cx, |ws, _, cx| {
+                    ws.update_settings(move |s| s.interface.sidebar_opacity = opacity, cx)
+                })
+                .unwrap()
+        });
+        frames(h, 100);
+    };
+    gpui_wgpu::set_backdrop_blur_style(Some(gpui_wgpu::BlurStyle {
+        passes: 3,
+        offset: 3.,
+        noise: 0.,
+        saturation: 1.,
+        brightness: 1.,
+        contrast: 1.,
+    }));
+    set_opacity(&mut h, 0.5);
+    let blurred = h.screenshot("tabs-above-hover-blurred");
+    gpui_wgpu::set_backdrop_blur_style(None);
+    set_opacity(&mut h, 0.5);
+    let clear = h.screenshot("tabs-above-hover-clear");
+    let (a, b) = (
+        image::open(&blurred).unwrap().to_rgba8(),
+        image::open(&clear).unwrap().to_rgba8(),
+    );
+    let scale = a.width() as f32 / 1280.;
+    let strip_rows =
+        (f32::from(floating.top()) * scale) as u32..(f32::from(floating.bottom()) * scale) as u32;
+    let differing = strip_rows
+        .flat_map(|y| (0..a.width()).map(move |x| (x, y)))
+        .filter(|&(x, y)| {
+            a.get_pixel(x, y)
+                .0
+                .iter()
+                .zip(b.get_pixel(x, y).0)
+                .any(|(p, q)| p.abs_diff(q) > 8)
+        })
+        .count();
+    println!("blur: {differing} pixels differ in the strip");
+    assert!(differing > 500, "the panes behind the strip are blurred");
+    set_opacity(&mut h, 1.);
     pointer(&mut h, point(area.center().x, area.top() + px(400.)));
     assert!(
         !h.workspace(|ws| ws.tab_strip_revealed()),
