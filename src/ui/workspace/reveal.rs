@@ -35,7 +35,7 @@ pub struct Slide {
 }
 
 impl Slide {
-    fn running(&self) -> bool {
+    pub(super) fn running(&self) -> bool {
         self.started.elapsed() < self.duration
     }
 }
@@ -48,6 +48,10 @@ pub struct Reveal {
     /// The floating sidebar's last slide in or out, while it runs.
     pub slide: Option<Slide>,
     slides: u64,
+    /// With the tabs above the panes on hover, their strip is floating over the panes.
+    pub strip: bool,
+    /// The tab strip's last slide in or out, while it runs.
+    pub strip_slide: Option<Slide>,
     /// The reveal keeps it until this moment, whatever the pointer does.
     pub until: Option<Instant>,
     /// How strongly the edge's swell should glow, from the pointer's nearness, 0 to 1.
@@ -165,6 +169,7 @@ impl Workspace {
     /// the pointer leaves it, it hides.
     pub(super) fn track_pointer(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         self.reveal.pointer = at;
+        self.track_strip_pointer(at, cx);
         let interface = &self.settings.interface;
         if interface.sidebar_behavior == SidebarBehavior::Always {
             return;
@@ -221,18 +226,7 @@ impl Workspace {
             self.reveal.until = None;
             self.reveal.edge_glow.restore();
         }
-        let duration = (!cx.reduce_motion())
-            .then(|| self.settings.interface.animation.duration())
-            .flatten();
-        self.reveal.slide = duration.map(|duration| {
-            self.reveal.slides += 1;
-            Slide {
-                showing: shown,
-                started: Instant::now(),
-                duration,
-                key: self.reveal.slides,
-            }
-        });
+        self.reveal.slide = self.next_slide(shown, cx);
         if let Some(slide) = self.reveal.slide {
             // Once it's in place or out of sight, draw it settled, or not at all.
             cx.spawn(async move |this, cx| {
@@ -258,6 +252,20 @@ impl Workspace {
             .detach();
         }
         cx.notify();
+    }
+
+    /// A slide in or out with the Animation setting's timing, or none when motion is off.
+    pub(super) fn next_slide(&mut self, showing: bool, cx: &Context<Self>) -> Option<Slide> {
+        let duration = (!cx.reduce_motion())
+            .then(|| self.settings.interface.animation.duration())
+            .flatten()?;
+        self.reveal.slides += 1;
+        Some(Slide {
+            showing,
+            started: Instant::now(),
+            duration,
+            key: self.reveal.slides,
+        })
     }
 
     /// The floating sidebar is still sliding out, so it's drawn until it's gone.

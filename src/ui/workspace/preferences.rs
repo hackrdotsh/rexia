@@ -1488,6 +1488,21 @@ impl Workspace {
                             theme,
                             cx,
                         ));
+                        if i.sidebar_tabs == SidebarTabs::Above {
+                            rows.push(self.choice_row(
+                                "tab-strip-behavior",
+                                "Tab strip",
+                                "On hover, it floats over the panes when the pointer comes near their top.",
+                                &[
+                                    (SidebarBehavior::Always, "Always"),
+                                    (SidebarBehavior::Hover, "On hover"),
+                                ],
+                                i.tab_strip_behavior,
+                                |s, v| s.interface.tab_strip_behavior = v,
+                                theme,
+                                cx,
+                            ));
+                        }
                     }
                     match i.sidebar_behavior {
                         SidebarBehavior::Always => rows.push(self.toggle_row(

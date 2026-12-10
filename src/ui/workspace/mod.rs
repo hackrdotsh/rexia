@@ -2663,8 +2663,22 @@ impl Render for Workspace {
         } else {
             self.render_panes(&model, &theme, cx)
         };
-        // With sessions only in the sidebar, the selected one's tabs run above the panes.
-        let panes = if self.tabs_above() {
+        // With sessions only in the sidebar, the selected one's tabs run above the panes,
+        // or float down over them on hover.
+        let panes = if self.tab_strip_floats() {
+            let strip = self
+                .tab_strip_drawn()
+                .then(|| self.render_floating_tab_strip(&model, window, &theme, cx));
+            div()
+                .relative()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .min_h_0()
+                .child(panes)
+                .children(strip)
+                .into_any_element()
+        } else if self.tabs_above() {
             div()
                 .flex()
                 .flex_col()

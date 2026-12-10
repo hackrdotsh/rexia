@@ -478,6 +478,9 @@ pub struct InterfaceSettings {
     #[serde(alias = "toolbar_behavior")]
     pub sidebar_behavior: SidebarBehavior,
     pub sidebar_tabs: SidebarTabs,
+    /// With the tabs above the panes, whether their strip is always there or floats over
+    /// the panes when the pointer comes near their top. Hidden isn't offered.
+    pub tab_strip_behavior: SidebarBehavior,
     /// What the Sidebar behavior shortcut switches to from Always, and back from: the last
     /// behavior other than Always.
     pub sidebar_toggle_behavior: SidebarBehavior,
@@ -534,6 +537,7 @@ impl Default for InterfaceSettings {
             sidebar_edge: SidebarEdge::Left,
             sidebar_behavior: SidebarBehavior::Always,
             sidebar_tabs: SidebarTabs::Sidebar,
+            tab_strip_behavior: SidebarBehavior::Always,
             sidebar_toggle_behavior: SidebarBehavior::Hover,
             reveal_distance: 24.,
             glow_distance: 96.,

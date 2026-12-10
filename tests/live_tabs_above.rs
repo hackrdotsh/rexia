@@ -9,7 +9,10 @@ use gpui::{
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
     Point, point, px,
 };
-use rexia::{rex::host::HostModel, settings::SidebarTabs};
+use rexia::{
+    rex::host::HostModel,
+    settings::{SidebarBehavior, SidebarTabs},
+};
 use serde_json::Value;
 
 fn click(h: &mut Harness, key: &str) {
@@ -62,6 +65,24 @@ fn drag(h: &mut Harness, from: Point<Pixels>, to: Point<Pixels>) {
         click_count: 1,
     }));
     h.pump();
+}
+
+fn pointer(h: &mut Harness, at: Point<Pixels>) {
+    h.input(PlatformInput::MouseMove(MouseMoveEvent {
+        position: at,
+        pressed_button: None,
+        modifiers: Modifiers::default(),
+    }));
+    h.pump();
+}
+
+/// Let animations run for about `ms` milliseconds of frames, with the test's clock along.
+fn frames(h: &mut Harness, ms: u64) {
+    for _ in 0..ms / 16 {
+        std::thread::sleep(std::time::Duration::from_millis(16));
+        h.cx.advance_clock(std::time::Duration::from_millis(16));
+        h.pump();
+    }
 }
 
 fn tabs_of(m: &HostModel, session: &str) -> Vec<String> {
@@ -165,6 +186,61 @@ fn sessions_in_the_sidebar_and_their_tabs_above_the_panes() {
             .is_none()
             .then_some(())
     });
+
+    // On hover, the strip floats down over the panes when the pointer nears their top,
+    // and goes when it leaves. Its setting's shortcut switches it back to always.
+    h.cx.update(|cx| {
+        window
+            .update(cx, |ws, _, cx| {
+                ws.update_settings(
+                    |s| s.interface.tab_strip_behavior = SidebarBehavior::Hover,
+                    cx,
+                )
+            })
+            .unwrap()
+    });
+    h.pump();
+    let area = h.wait_ui("the panes reaching the top", |ws| {
+        let area = ws.pane_area();
+        (area.top() < px(20.)).then_some(area)
+    });
+    assert!(!h.workspace(|ws| ws.tab_strip_revealed()));
+    pointer(&mut h, point(area.center().x, area.top() + px(10.)));
+    assert!(
+        h.workspace(|ws| ws.tab_strip_revealed()),
+        "near the top it floats in"
+    );
+    frames(&mut h, 500);
+    let floating = h.wait_ui("the floating strip", |ws| ws.element_bounds("tab-strip"));
+    assert!(floating.top() <= area.top() + px(1.), "over the panes' top");
+    h.screenshot("tabs-above-hover");
+    pointer(&mut h, point(area.center().x, area.top() + px(400.)));
+    assert!(
+        !h.workspace(|ws| ws.tab_strip_revealed()),
+        "leaving it lets it go"
+    );
+    h.run("client.setting.interface.tab_strip_behavior", Value::Null);
+    assert_eq!(
+        h.workspace(|ws| ws.settings.interface.tab_strip_behavior),
+        SidebarBehavior::Always
+    );
+    h.run("client.setting.interface.tab_strip_behavior", Value::Null);
+    assert_eq!(
+        h.workspace(|ws| ws.settings.interface.tab_strip_behavior),
+        SidebarBehavior::Hover,
+        "the shortcut toggles the two"
+    );
+    h.cx.update(|cx| {
+        window
+            .update(cx, |ws, _, cx| {
+                ws.update_settings(
+                    |s| s.interface.tab_strip_behavior = SidebarBehavior::Always,
+                    cx,
+                )
+            })
+            .unwrap()
+    });
+    h.pump();
 
     // The session's name above the tabs opens Switch Session.
     click(&mut h, "tab-strip-session");

@@ -25,7 +25,11 @@ pub fn group(path: &str) -> &'static str {
             || field.starts_with("tab_icon")
             || matches!(
                 field,
-                "trackpad_gestures" | "reveal_distance" | "glow_distance" | "bend_under_glow"
+                "trackpad_gestures"
+                    | "reveal_distance"
+                    | "glow_distance"
+                    | "bend_under_glow"
+                    | "tab_strip_behavior"
             )
         {
             "sidebar"
@@ -79,6 +83,11 @@ pub fn group(path: &str) -> &'static str {
 const NAMES: &[(&str, &str, &str)] = &[
     ("interface.sidebar_edge", "sidebar-edge", "Sidebar position"),
     ("interface.sidebar_tabs", "sidebar-tabs", "Tabs"),
+    (
+        "interface.tab_strip_behavior",
+        "tab-strip-behavior",
+        "Tab strip",
+    ),
     (
         "interface.sidebar_toggle_behavior",
         "sidebar-toggle-behavior",
@@ -532,6 +541,7 @@ pub fn choices(path: &str) -> Vec<Value> {
         "interface.sidebar_tabs" => &["sidebar", "above"],
         "interface.sidebar_behavior" | "interface.pane_headers" => &["always", "hover", "hidden"],
         "interface.sidebar_toggle_behavior" => &["hover", "hidden"],
+        "interface.tab_strip_behavior" => &["always", "hover"],
         "interface.animation" => &["snappy", "natural", "off"],
         "interface.sidebar_text_size" => &["small", "medium", "large"],
         "interface.sidebar_gesture" => &["swipe", "alt_swipe", "off"],

@@ -15,6 +15,9 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   side, it then lists sessions only, each with its first tab's git branch or
   directory, and a click picks a session. Its tabs run across the top of the
   panes, after its name, which opens Switch Session.
+- With the tabs above the panes, Settings › Interface › Sidebar › Tab strip:
+  Always, or On hover, where the strip floats down over the panes when the
+  pointer nears their top. Its shortcut switches between the two.
 
 ### Changed
 
