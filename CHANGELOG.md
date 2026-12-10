@@ -7,6 +7,8 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Added
 
 - Drag a sidebar tab to another session on the same host. Drop it between tabs
@@ -124,7 +126,8 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Packages for Debian, Ubuntu, Fedora, openSUSE and Arch Linux, and an AppImage,
   for x86_64 and aarch64, installed with `curl -fsSL https://rexia.app/install.sh | sh`.
 
-[unreleased]: https://github.com/hackrdotsh/rexia/compare/v0.3.0...HEAD
+[unreleased]: https://github.com/hackrdotsh/rexia/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/hackrdotsh/rexia/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/hackrdotsh/rexia/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hackrdotsh/rexia/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/hackrdotsh/rexia/compare/v0.1.0...v0.1.1
