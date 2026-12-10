@@ -226,9 +226,14 @@ impl Workspace {
         if self.reveal.sidebar == shown {
             return;
         }
-        // One floats at a time: the tab strip goes as the sidebar comes.
+        // One floats at a time: the tab strip goes as the sidebar comes, and the panes' top
+        // stops glowing until the sidebar goes.
         if shown {
             self.set_strip(false, cx);
+            self.reveal.strip_glow = 0.;
+            self.reveal.strip_edge_glow.dissipate();
+        } else {
+            self.reveal.strip_edge_glow.restore();
         }
         self.reveal.sidebar = shown;
         // The glow dissipates slowly under the sidebar, and comes back faint after it.

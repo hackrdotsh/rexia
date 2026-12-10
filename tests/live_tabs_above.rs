@@ -299,15 +299,29 @@ fn sessions_in_the_sidebar_and_their_tabs_above_the_panes() {
         (true, false),
         "over the sidebar, the strip stays away"
     );
-    pointer(&mut h, point(px(600.), px(10.)));
+    // Away from both, then nearing the top corner: the sidebar's edge swells, then the
+    // strip comes over it.
+    pointer(&mut h, point(px(600.), px(400.)));
+    frames(&mut h, 600);
+    assert_eq!(shown(&mut h), (false, false));
+    pointer(&mut h, point(px(60.), px(60.)));
+    frames(&mut h, 300);
+    pointer(&mut h, point(px(60.), px(10.)));
     assert_eq!(
         shown(&mut h),
         (false, true),
         "the strip comes, and the sidebar goes"
     );
-    frames(&mut h, 400);
+    // The sidebar edge's glow and bend dissipate under it, so nothing bends the strip.
+    frames(&mut h, 1500);
+    let swell = h.workspace(|ws| ws.sidebar_swell());
+    assert!(swell < 0.01, "the sidebar's edge stops swelling: {swell}");
+    h.screenshot("tabs-above-strip-in-the-corner");
     pointer(&mut h, point(px(10.), px(400.)));
     assert_eq!(shown(&mut h), (true, false), "and the other way around");
+    frames(&mut h, 1500);
+    let swell = h.workspace(|ws| ws.tab_strip_swell());
+    assert!(swell < 0.01, "the panes' top stops swelling: {swell}");
     h.screenshot("tabs-above-one-at-a-time");
     frames(&mut h, 600);
     h.cx.update(|cx| {

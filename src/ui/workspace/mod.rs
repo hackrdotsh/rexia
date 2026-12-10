@@ -2665,11 +2665,10 @@ impl Render for Workspace {
         };
         // With sessions only in the sidebar, the selected one's tabs run above the panes,
         // or float down over them on hover.
+        let floating_strip = (self.tab_strip_floats() && self.tab_strip_drawn())
+            .then(|| self.render_floating_tab_strip(&model, window, &theme, cx));
         let panes = if self.tab_strip_floats() {
             let glow = self.render_strip_glow(&theme, window, cx);
-            let strip = self
-                .tab_strip_drawn()
-                .then(|| self.render_floating_tab_strip(&model, window, &theme, cx));
             div()
                 .relative()
                 .flex()
@@ -2678,7 +2677,6 @@ impl Render for Workspace {
                 .min_h_0()
                 .child(panes)
                 .children(glow)
-                .children(strip)
                 .into_any_element()
         } else if self.tabs_above() {
             div()
@@ -2891,6 +2889,8 @@ impl Render for Workspace {
             .child(body)
             .children(shared_actions.then(|| self.floating_actions_footer(&theme, cx)))
             .children(glow)
+            // Floating panels come after every glow, so no glow's bend reaches them.
+            .children(floating_strip)
             .children(floating)
             .children(notice)
             .children(self.key_hint(&theme))

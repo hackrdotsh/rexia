@@ -31,6 +31,11 @@ impl Workspace {
         self.reveal.strip_glow
     }
 
+    /// How strong the swell at the panes' top is as drawn, for tests.
+    pub fn tab_strip_swell(&self) -> f32 {
+        self.reveal.strip_edge_glow.swell()
+    }
+
     /// Whether the floating tab strip is showing, for tests.
     pub fn tab_strip_revealed(&self) -> bool {
         self.reveal.strip
@@ -146,9 +151,14 @@ impl Workspace {
         if self.reveal.strip == shown {
             return;
         }
-        // One floats at a time: the sidebar goes as the strip comes.
+        // One floats at a time: the sidebar goes as the strip comes, and its edge's glow
+        // dissipates until the strip goes.
         if shown {
             self.set_floating(false, cx);
+            self.reveal.glow = 0.;
+            self.reveal.edge_glow.dissipate();
+        } else {
+            self.reveal.edge_glow.restore();
         }
         self.reveal.strip = shown;
         // The glow dissipates slowly under the strip, and comes back faint after it.
@@ -202,18 +212,22 @@ impl Workspace {
             .border_color(theme.overlay(0.14))
             .shadow_lg()
             .child(self.render_tab_strip(model, window, theme, cx));
-        // The blur goes first, so the strip's surface is drawn over what it blurred.
+        // Over the panes' top, in the window, drawn after the edges' glows so their bend
+        // never reaches it. The blur goes first, so the strip's surface is drawn over what
+        // it blurred.
+        let area = self.area;
         let strip = div()
             .absolute()
-            .top_0()
-            .left_0()
-            .right_0()
+            .top(area.top())
+            .left(area.left())
+            .w(area.size.width)
             .children(self.backdrop_blur(px(0.)))
             .child(surface);
         let Some(slide) = self.reveal.strip_slide.filter(Slide::running) else {
             return strip.into_any_element();
         };
         let height = self.sidebar_bar_height();
+        let top = f32::from(area.top());
         let style = self.settings.interface.animation;
         strip
             .with_animation(
@@ -221,7 +235,7 @@ impl Workspace {
                 gpui::Animation::new(slide.duration).with_easing(motion::easing(style)),
                 move |el, t| {
                     let shown = if slide.showing { t } else { 1. - t };
-                    el.top(px(-height * (1. - shown))).opacity(shown)
+                    el.top(px(top - height * (1. - shown))).opacity(shown)
                 },
             )
             .into_any_element()
