@@ -1451,11 +1451,28 @@ impl Workspace {
                                 (SidebarBehavior::Hidden, "Hidden"),
                             ],
                             i.sidebar_behavior,
-                            |s, v| s.interface.sidebar_behavior = v,
+                            |s, v| s.interface.set_sidebar_behavior(v),
                             theme,
                             cx,
                         ),
                     ];
+                    // While it's always shown, what the shortcut switches it to; otherwise
+                    // that's the behavior chosen above.
+                    if i.sidebar_behavior == SidebarBehavior::Always {
+                        rows.push(self.choice_row(
+                            "sidebar-toggle-behavior",
+                            "Shortcut switches to",
+                            "The Sidebar behavior shortcut switches between Always and this.",
+                            &[
+                                (SidebarBehavior::Hover, "On hover"),
+                                (SidebarBehavior::Hidden, "Hidden"),
+                            ],
+                            i.sidebar_toggle_behavior,
+                            |s, v| s.interface.sidebar_toggle_behavior = v,
+                            theme,
+                            cx,
+                        ));
+                    }
                     // Down a side, tabs can sit under their sessions or above the panes.
                     if !i.sidebar_edge.horizontal() {
                         rows.push(self.choice_row(

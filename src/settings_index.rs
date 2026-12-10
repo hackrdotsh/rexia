@@ -80,6 +80,11 @@ const NAMES: &[(&str, &str, &str)] = &[
     ("interface.sidebar_edge", "sidebar-edge", "Sidebar position"),
     ("interface.sidebar_tabs", "sidebar-tabs", "Tabs"),
     (
+        "interface.sidebar_toggle_behavior",
+        "sidebar-toggle-behavior",
+        "Sidebar shortcut switches to",
+    ),
+    (
         "interface.sidebar_behavior",
         "sidebar-behavior",
         "Sidebar behavior",
@@ -526,6 +531,7 @@ pub fn choices(path: &str) -> Vec<Value> {
         "interface.sidebar_edge" => &["left", "right", "top", "bottom"],
         "interface.sidebar_tabs" => &["sidebar", "above"],
         "interface.sidebar_behavior" | "interface.pane_headers" => &["always", "hover", "hidden"],
+        "interface.sidebar_toggle_behavior" => &["hover", "hidden"],
         "interface.animation" => &["snappy", "natural", "off"],
         "interface.sidebar_text_size" => &["small", "medium", "large"],
         "interface.sidebar_gesture" => &["swipe", "alt_swipe", "off"],
@@ -622,6 +628,11 @@ pub fn set(settings: &Settings, path: &str, value: Value) -> Result<Settings, St
         .ok_or("Unknown setting")?;
     *target = value;
     let mut settings: Settings = serde_json::from_value(data).map_err(|e| e.to_string())?;
+    if path == "interface.sidebar_behavior" {
+        // As the Behavior row does: a behavior other than Always is the shortcut's too.
+        let behavior = settings.interface.sidebar_behavior;
+        settings.interface.set_sidebar_behavior(behavior);
+    }
     if path == "interface.sidebar_edge" {
         // As the Position row does: a toggle goes back across, and the sidebar shows.
         let before = before_edge;
@@ -701,6 +712,12 @@ mod tests {
         assert_eq!(themed.themes.terminal.as_deref(), Some("Dracula"));
         assert!(set(&defaults, "interface-theme", json!("No Such Theme")).is_err());
         assert_eq!(search("terminal theme")[0].path, "themes.terminal");
+        let hidden = set(&defaults, "sidebar-behavior", json!("hidden")).unwrap();
+        assert_eq!(
+            hidden.interface.sidebar_toggle_behavior,
+            crate::settings::SidebarBehavior::Hidden
+        );
+        assert!(set(&defaults, "sidebar-toggle-behavior", json!("always")).is_err());
         let top = set(&defaults, "sidebar-edge", json!("top")).unwrap();
         assert_eq!(top.interface.sidebar_edge, SidebarEdge::Top);
         assert_eq!(

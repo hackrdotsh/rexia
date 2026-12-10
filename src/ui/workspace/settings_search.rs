@@ -184,6 +184,15 @@ impl Workspace {
         let path = &entry.path;
         let current = index::value(&self.settings, path);
         let flag = |name: &str| args[name].as_bool() == Some(true);
+        let plain = args.get("value").is_none()
+            && !["reset", "increase", "decrease"]
+                .iter()
+                .any(|name| flag(name));
+        // Its shortcut switches between Always and the behavior chosen otherwise.
+        if path == "interface.sidebar_behavior" && plain {
+            self.update_settings(|s| s.interface.toggle_sidebar_behavior(), cx);
+            return Ok(());
+        }
         let value = if flag("reset") {
             entry.default.clone()
         } else if let Some(value) = args.get("value") {

@@ -478,6 +478,9 @@ pub struct InterfaceSettings {
     #[serde(alias = "toolbar_behavior")]
     pub sidebar_behavior: SidebarBehavior,
     pub sidebar_tabs: SidebarTabs,
+    /// What the Sidebar behavior shortcut switches to from Always, and back from: the last
+    /// behavior other than Always.
+    pub sidebar_toggle_behavior: SidebarBehavior,
     /// How close to its edge, in pixels, the pointer brings a sidebar shown on hover.
     pub reveal_distance: f32,
     /// How far from its edge, in pixels, the glow of a sidebar shown on hover begins.
@@ -531,6 +534,7 @@ impl Default for InterfaceSettings {
             sidebar_edge: SidebarEdge::Left,
             sidebar_behavior: SidebarBehavior::Always,
             sidebar_tabs: SidebarTabs::Sidebar,
+            sidebar_toggle_behavior: SidebarBehavior::Hover,
             reveal_distance: 24.,
             glow_distance: 96.,
             bend_under_glow: true,
@@ -574,6 +578,30 @@ impl InterfaceSettings {
 
     pub fn sidebar_opacity(&self) -> f32 {
         unit_opacity(self.sidebar_opacity)
+    }
+
+    /// Choose how the sidebar shows; a behavior other than Always is also what the shortcut
+    /// goes back to.
+    pub fn set_sidebar_behavior(&mut self, behavior: SidebarBehavior) {
+        self.sidebar_behavior = behavior;
+        if behavior != SidebarBehavior::Always {
+            self.sidebar_toggle_behavior = behavior;
+        }
+    }
+
+    /// The Sidebar behavior shortcut: from On hover or Hidden to Always for a while, and
+    /// back to it on the next press.
+    pub fn toggle_sidebar_behavior(&mut self) {
+        if self.sidebar_behavior == SidebarBehavior::Always {
+            self.sidebar_behavior = match self.sidebar_toggle_behavior {
+                SidebarBehavior::Always => SidebarBehavior::Hover,
+                other => other,
+            };
+        } else {
+            self.sidebar_toggle_behavior = self.sidebar_behavior;
+            self.sidebar_behavior = SidebarBehavior::Always;
+            self.sidebar = true;
+        }
     }
 
     /// Toggle Sidebar Position: from a side to the top or bottom, or back, to the edge last
@@ -973,6 +1001,24 @@ mod tests {
         assert_eq!(left.sidebar_edge, SidebarEdge::Top);
         left.toggle_sidebar_edge();
         assert_eq!(left.sidebar_edge, SidebarEdge::Left);
+    }
+
+    #[test]
+    fn the_behavior_shortcut_switches_to_always_and_back() {
+        let mut interface = InterfaceSettings::default();
+        interface.set_sidebar_behavior(SidebarBehavior::Hidden);
+        interface.toggle_sidebar_behavior();
+        assert_eq!(interface.sidebar_behavior, SidebarBehavior::Always);
+        interface.toggle_sidebar_behavior();
+        assert_eq!(interface.sidebar_behavior, SidebarBehavior::Hidden);
+        // Chosen while Always, it's what the shortcut goes to.
+        interface.set_sidebar_behavior(SidebarBehavior::Always);
+        interface.sidebar_toggle_behavior = SidebarBehavior::Hover;
+        interface.toggle_sidebar_behavior();
+        assert_eq!(interface.sidebar_behavior, SidebarBehavior::Hover);
+        interface.toggle_sidebar_behavior();
+        assert_eq!(interface.sidebar_behavior, SidebarBehavior::Always);
+        assert_eq!(interface.sidebar_toggle_behavior, SidebarBehavior::Hover);
     }
 
     #[test]

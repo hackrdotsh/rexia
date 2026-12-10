@@ -16,6 +16,13 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   directory, and a click picks a session. Its tabs run across the top of the
   panes, after its name, which opens Switch Session.
 
+### Changed
+
+- The Sidebar behavior shortcut switches between Always and On hover or Hidden,
+  instead of stepping through all three: from On hover or Hidden it shows the
+  sidebar always, and the next press goes back. While Behavior is Always,
+  Shortcut switches to sets where it goes.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added

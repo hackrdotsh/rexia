@@ -343,6 +343,23 @@ fn the_sidebar_lies_along_any_edge_and_shows_three_ways() {
     h.press("ctrl-alt-shift-t");
     assert!(!revealed(&mut h), "revealing again hides it");
 
+    // The Sidebar behavior shortcut: from Hidden to Always, and back.
+    let behavior = |h: &mut Harness| h.workspace(|ws| ws.settings.interface.sidebar_behavior);
+    let shortcut = "client.setting.interface.sidebar_behavior";
+    h.run(shortcut, Value::Null);
+    assert_eq!(behavior(&mut h), SidebarBehavior::Always);
+    h.run(shortcut, Value::Null);
+    assert_eq!(behavior(&mut h), SidebarBehavior::Hidden);
+    // Always by choice, it goes to what Shortcut switches to says.
+    settings(&mut h, |s| {
+        s.interface.set_sidebar_behavior(SidebarBehavior::Always);
+        s.interface.sidebar_toggle_behavior = SidebarBehavior::Hover;
+    });
+    h.run(shortcut, Value::Null);
+    assert_eq!(behavior(&mut h), SidebarBehavior::Hover);
+    h.run(shortcut, Value::Null);
+    assert_eq!(behavior(&mut h), SidebarBehavior::Always);
+
     // Pane headers: a hidden header shows for the focused pane on Reveal Pane Header.
     settings(&mut h, |s| {
         s.interface.sidebar_behavior = SidebarBehavior::Always;
