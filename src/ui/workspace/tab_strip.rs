@@ -1,6 +1,7 @@
 //! The tabs above the panes, when the sidebar down a side lists sessions only, as herdr
-//! lays them out: the selected session's name, which opens Switch Session, its tabs across
-//! one row that scrolls sideways, and New Tab. The tabs are the sidebar's own tab rows, so
+//! lays them out: the selected session's tabs across one row that scrolls sideways, all
+//! one width, and New Tab. While the sidebar isn't beside the panes, the session's name
+//! comes first, and opens Switch Session. The tabs are the sidebar's own tab rows, so
 //! they select, close, drag and open their menus and hover cards the same way. The strip is
 //! always there, or, on hover, floats down over the panes when the pointer nears their top,
 //! as the sidebar does at its edge: the top glows and bends toward the pointer first, and
@@ -19,8 +20,22 @@ use std::time::Duration;
 
 /// How far past the floating strip the pointer can stray before it hides.
 const SLACK: f32 = 12.;
+/// The room above and below the tabs, each.
+const PADDING: f32 = 3.;
 
 impl Workspace {
+    /// The strip's height: a row of tabs with a little room around it.
+    fn tab_strip_height(&self) -> f32 {
+        let (_, _, tab_height) = self.settings.interface.sidebar_text_size.metrics();
+        tab_height + PADDING * 2.
+    }
+
+    /// The sidebar is beside the panes, showing the selected session, so the strip
+    /// needn't name it too.
+    fn sidebar_names_the_session(&self) -> bool {
+        !self.sidebar_floats() && self.settings.interface.sidebar
+    }
+
     /// The tab strip floats over the panes, shown when the pointer nears their top.
     pub(super) fn tab_strip_floats(&self) -> bool {
         self.tabs_above() && self.settings.interface.tab_strip_behavior != SidebarBehavior::Always
@@ -56,7 +71,7 @@ impl Workspace {
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         let top = f32::from(area.top());
         let (left, right) = (f32::from(area.left()), f32::from(area.right()));
-        x >= left && x <= right && y >= top - SLACK && y <= top + self.sidebar_bar_height() + SLACK
+        x >= left && x <= right && y >= top - SLACK && y <= top + self.tab_strip_height() + SLACK
     }
 
     /// Something in the floating strip is in use, so it stays while the pointer is away.
@@ -226,7 +241,7 @@ impl Workspace {
         let Some(slide) = self.reveal.strip_slide.filter(Slide::running) else {
             return strip.into_any_element();
         };
-        let height = self.sidebar_bar_height();
+        let height = self.tab_strip_height();
         let top = f32::from(area.top());
         let style = self.settings.interface.animation;
         strip
@@ -268,33 +283,36 @@ impl Workspace {
             ),
             _ => Vec::new(),
         };
-        let session = div()
-            .id("tab-strip-session")
-            .relative()
-            .flex()
-            .flex_none()
-            .items_center()
-            .max_w(px(200.))
-            .h(px(tab_height))
-            .px(px(8.))
-            .rounded(theme.radius())
-            .cursor_pointer()
-            .hover(|d| d.bg(theme.overlay(SIDEBAR_HOVER)))
-            .text_size(px(session_text))
-            .font_weight(gpui::FontWeight::MEDIUM)
-            .child(self.track_bounds("tab-strip-session".into(), cx))
-            .child(
-                div()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .whitespace_nowrap()
-                    .child(label),
-            )
-            .tooltip(self.tip("session.switch", None))
-            .on_click(cx.listener(|ws, _, window, cx| {
-                ws.open_list(overlay::ListKind::Sessions, window, cx)
-            }));
+        // Named only when the sidebar isn't there to show which session this is.
+        let session = (!self.sidebar_names_the_session()).then(|| {
+            div()
+                .id("tab-strip-session")
+                .relative()
+                .flex()
+                .flex_none()
+                .items_center()
+                .max_w(px(200.))
+                .h(px(tab_height))
+                .px(px(8.))
+                .rounded(theme.radius())
+                .cursor_pointer()
+                .hover(|d| d.bg(theme.overlay(SIDEBAR_HOVER)))
+                .text_size(px(session_text))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .child(self.track_bounds("tab-strip-session".into(), cx))
+                .child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .child(label),
+                )
+                .tooltip(self.tip("session.switch", None))
+                .on_click(cx.listener(|ws, _, window, cx| {
+                    ws.open_list(overlay::ListKind::Sessions, window, cx)
+                }))
+        });
         let new_tab = small_icon_button(
             "tab-strip-new-tab",
             "plus",
@@ -313,10 +331,10 @@ impl Workspace {
             .flex_none()
             .items_center()
             .gap(px(6.))
-            .h(px(self.sidebar_bar_height()))
+            .h(px(self.tab_strip_height()))
             .px(px(10.))
             .child(self.track_bounds("tab-strip".into(), cx))
-            .child(session)
+            .children(session)
             .child(
                 div()
                     .id("tab-strip-tabs")

@@ -7,6 +7,12 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The tab strip above the panes is snug around its tabs, which are all one
+  width, and leaves out the session's name while the sidebar beside the panes
+  shows it. Tabs along the top or bottom are all one width too.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

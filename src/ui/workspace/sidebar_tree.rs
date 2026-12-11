@@ -19,6 +19,9 @@ use gpui::{
     AnyElement, Context, Div, MouseButton, SharedString, Window, div, prelude::*, px, relative,
 };
 
+/// The width of every tab in a row: along the top or bottom, and above the panes.
+const TAB_WIDTH: f32 = 180.;
+
 impl Workspace {
     /// The sidebar's contents for this frame, laid out for its edge.
     pub(super) fn render_sidebar_content(
@@ -561,9 +564,8 @@ impl Workspace {
                 div()
                     .id(SharedString::from(format!("side-tab-{window_id}")))
                     .group("side-tab")
-                    .when(horizontal, |d| {
-                        d.left(offset).flex_none().min_w(px(120.)).max_w(px(220.))
-                    })
+                    // Tabs in a row are all one width, as tab strips' are.
+                    .when(horizontal, |d| d.left(offset).flex_none().w(px(TAB_WIDTH)))
                     .when(!horizontal, |d| d.top(offset))
                     .flex()
                     .items_center()

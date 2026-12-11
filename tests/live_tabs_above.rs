@@ -140,6 +140,14 @@ fn sessions_in_the_sidebar_and_their_tabs_above_the_panes() {
     );
     assert!(strip.bottom() <= area.top() + px(1.), "above the panes");
     assert!(strip.left() >= px(250.), "beside the sidebar");
+    // Snug around its tabs, which are all one width, and with the sidebar beside the
+    // panes, it doesn't name the session the sidebar shows.
+    assert!(
+        strip.size.height <= tabs[0].size.height + px(8.),
+        "little room around the tabs: {strip:?}"
+    );
+    assert_eq!(tabs[0].size.width, tabs[1].size.width, "tabs all one width");
+    assert!(h.workspace(|ws| ws.element_bounds("tab-strip-session").is_none()));
 
     // The sidebar lists sessions alone: the other session's tabs aren't drawn anywhere.
     let theirs = h.wait("the other session's tabs", {
@@ -360,7 +368,16 @@ fn sessions_in_the_sidebar_and_their_tabs_above_the_panes() {
     });
     h.pump();
 
-    // The session's name above the tabs opens Switch Session.
+    // With the sidebar hidden, the strip names the session, and the name opens Switch
+    // Session.
+    h.cx.update(|cx| {
+        window
+            .update(cx, |ws, _, cx| {
+                ws.update_settings(|s| s.interface.sidebar = false, cx)
+            })
+            .unwrap()
+    });
+    h.pump();
     click(&mut h, "tab-strip-session");
     let titles = h.wait_ui("Switch Session", |ws| {
         let titles = ws.list_titles();
