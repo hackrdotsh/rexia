@@ -26,6 +26,10 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the host on screen, and never open over one of Rexia's own questions. Before,
   a host in the background could put a look-alike question over a confirmation
   and take the keys typed into it.
+- A home server on another machine can no longer add hosts at a socket on
+  this computer, which Rexia trusts as this computer.
+- Settings › Client & Hosts marks a host at a plain `http://` or `ws://`
+  address, unless it's this computer or on the tailnet, as not encrypted.
 - Opening a file from a terminal on another machine in its default app asks
   first; previews still show straight away. Downloads from another machine
   stop at 1 GiB.

@@ -405,6 +405,29 @@ impl Endpoint {
     pub fn is_local(&self) -> bool {
         matches!(self, Self::Unix(_))
     }
+
+    /// Whether anyone on the network between here and the host can read and change what
+    /// it sends: plain http or ws, except to this computer or across the tailnet, which
+    /// encrypts it.
+    pub fn is_unencrypted(&self) -> bool {
+        let Self::Url(url) = self else {
+            return false;
+        };
+        if !matches!(url.scheme(), "http" | "ws") {
+            return false;
+        }
+        let loopback = match url.host() {
+            Some(url::Host::Domain(name)) => name.eq_ignore_ascii_case("localhost"),
+            Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+            Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+            None => false,
+        };
+        let suffix = super::tailnet_relay::current().and_then(|relay| relay.suffix);
+        let tailnet = url
+            .host_str()
+            .is_some_and(|host| super::tailnet_relay::on_tailnet(host, suffix.as_deref()));
+        !loopback && !tailnet
+    }
 }
 
 impl std::fmt::Display for Endpoint {
@@ -530,7 +553,22 @@ async fn open(endpoint: &Endpoint, path: &str, protocol: &str) -> Result<Socket>
 
 #[cfg(test)]
 mod tests {
-    use super::Keepalive;
+    use super::{Endpoint, Keepalive};
+
+    #[test]
+    fn plain_addresses_off_this_computer_and_the_tailnet_are_unencrypted() {
+        let unencrypted = |address: &str| Endpoint::parse(address).unwrap().is_unencrypted();
+        assert!(unencrypted("http://studio.lan:8080"));
+        assert!(unencrypted("ws://192.168.1.4:8080"));
+        assert!(!unencrypted("https://studio.lan"));
+        assert!(!unencrypted("http://localhost:8080"));
+        assert!(!unencrypted("ws://127.0.0.1:8080"));
+        assert!(!unencrypted("http://[::1]:8080"));
+        assert!(!unencrypted("http://100.101.102.103:8080"));
+        assert!(!unencrypted("http://studio.tail1234.ts.net:8080"));
+        assert!(!unencrypted("ssh://me@studio"));
+        assert!(!unencrypted("/run/user/1000/rex/server.sock"));
+    }
 
     #[test]
     fn keepalive_gives_up_after_three_unanswered_pings() {

@@ -2602,10 +2602,18 @@ impl Workspace {
             } else {
                 host.config.endpoint.clone()
             };
-            let declined = crate::rex::endpoint::Endpoint::parse(&host.config.endpoint)
-                .is_ok_and(|e| crate::rex::askpass::is_declined(&e.to_string()));
+            let parsed = crate::rex::endpoint::Endpoint::parse(&host.config.endpoint).ok();
+            let declined = parsed
+                .as_ref()
+                .is_some_and(|e| crate::rex::askpass::is_declined(&e.to_string()));
+            let unencrypted = parsed.as_ref().is_some_and(|e| e.is_unencrypted());
             let detail = if declined {
                 format!("{endpoint} · {status} · You declined ssh's question; Retry asks again.")
+            } else if unencrypted {
+                format!(
+                    "{endpoint} · {status} · Not encrypted: anyone on the network can read \
+                     and change what it sends. Use https, ssh or the tailnet."
+                )
             } else {
                 format!("{endpoint} · {status}")
             };
