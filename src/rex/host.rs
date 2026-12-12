@@ -67,6 +67,9 @@ pub struct Notification {
     pub body: String,
 }
 
+/// How many `client.perform` requests wait for a host in the background.
+const MAX_PERFORMS: usize = 64;
+
 /// Another client asked this one to perform an action (`client.perform`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PerformRequest {
@@ -1258,8 +1261,14 @@ impl Host {
                     block_id: p["block_id"].as_str().map(str::to_owned),
                     origin: p["origin"].as_str().unwrap_or("api").into(),
                 };
+                // A host in the background keeps its requests until it's shown; past a
+                // handful, the rest go unanswered and time out on the server.
                 if !request.call_id.is_empty() {
-                    self.shared.update(|m| m.performs.push(request));
+                    self.shared.update(|m| {
+                        if m.performs.len() < MAX_PERFORMS {
+                            m.performs.push(request);
+                        }
+                    });
                 }
             }
             "client_prompt_requested" => {

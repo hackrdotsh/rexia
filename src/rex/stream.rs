@@ -15,6 +15,11 @@ use ghostty_vt::{
 };
 use serde_json::Value;
 
+/// The largest terminal a server may give rexia: far past any screen, but small enough
+/// that it can't make rexia hold billions of cells.
+const MAX_COLS: u64 = 2000;
+const MAX_ROWS: u64 = 1000;
+
 pub mod copy_mode;
 use copy_mode::{Command as CopyCommand, CopyMode};
 
@@ -325,6 +330,10 @@ impl TerminalState {
             let mut terminal = decoder
                 .into_terminal()
                 .context("terminal snapshot has no terminal")?;
+            ensure!(
+                u64::from(terminal.cols()?) <= MAX_COLS && u64::from(terminal.rows()?) <= MAX_ROWS,
+                "terminal snapshot is too large"
+            );
             self.mediums =
                 images::enable(&mut terminal, self.local).context("enabling kitty graphics")?;
             self.terminal = Some(terminal);
@@ -363,16 +372,16 @@ impl TerminalState {
         let terminal = self.terminal.as_mut().expect("snapshot restored");
         match value["type"].as_str() {
             Some("resize") => {
-                let dimension = |key: &str| {
+                let dimension = |key: &str, max: u64| {
                     value[key]
                         .as_u64()
-                        .filter(|v| (1..=65535).contains(v))
+                        .filter(|v| (1..=max).contains(v))
                         .map(|v| v as u16)
                         .with_context(|| format!("invalid terminal resize {key}"))
                 };
                 terminal.resize(
-                    dimension("cols")?,
-                    dimension("rows")?,
+                    dimension("cols", MAX_COLS)?,
+                    dimension("rows", MAX_ROWS)?,
                     value["cell_width_px"].as_u64().unwrap_or(0) as u32,
                     value["cell_height_px"].as_u64().unwrap_or(0) as u32,
                 )?;
@@ -1106,6 +1115,18 @@ mod tests {
             )
             .unwrap();
         state
+    }
+
+    #[test]
+    fn a_server_cant_resize_past_any_screen() {
+        let resize = |cols: u32, rows: u32| {
+            format!("\x1b_rex1;42;{{\"type\":\"resize\",\"cols\":{cols},\"rows\":{rows}}}\x1b\\")
+        };
+        let mut state = stream_from(b"", 20, 6);
+        assert!(state.feed(resize(2000, 1000).as_bytes()).is_ok());
+        assert!(state.feed(resize(65535, 6).as_bytes()).is_err());
+        let mut state = stream_from(b"", 20, 6);
+        assert!(state.feed(resize(20, 65535).as_bytes()).is_err());
     }
 
     fn images_of(state: &mut TerminalState) -> Vec<Placement> {
