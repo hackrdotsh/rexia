@@ -540,14 +540,20 @@ impl Workspace {
 
     /// Show the remote hosts saved on the home server, as every Rex client does.
     fn reconcile_hosts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let listed = self.hosts[self.home()].handle.snapshot().hosts;
+        let home = &self.hosts[self.home()];
+        // A socket on this computer is trusted as this computer: its files and startup
+        // command. Only this computer's server may list one.
+        let home_is_local = home.handle.endpoint.is_local();
+        let listed = home.handle.snapshot().hosts;
         let listed: Vec<(String, String, String)> = listed
             .iter()
             .filter_map(|h| {
                 let id = h["id"].as_str()?.to_owned();
                 let label = h["label"].as_str()?.to_owned();
                 let endpoint = h["endpoints"].as_array()?.first()?.as_str()?.to_owned();
-                Some((id, label, endpoint))
+                let local =
+                    crate::rex::endpoint::Endpoint::parse(&endpoint).map_or(true, |e| e.is_local());
+                (home_is_local || !local).then_some((id, label, endpoint))
             })
             .collect();
         let active_id = self.hosts[self.active].config.id.clone();
