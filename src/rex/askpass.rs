@@ -107,9 +107,22 @@ pub fn runtime_dir() -> std::io::Result<PathBuf> {
         .map(PathBuf::from)
         .filter(|p| p.is_dir())
         .unwrap_or_else(std::env::temp_dir);
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
     // SAFETY: getuid has no preconditions and cannot fail.
-    let dir = base.join(format!("rexia-{}", unsafe { getuid() }));
-    std::fs::create_dir_all(&dir)?;
+    let uid = unsafe { getuid() };
+    let dir = base.join(format!("rexia-{uid}"));
+    match std::fs::DirBuilder::new().mode(0o700).create(&dir) {
+        Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => return Err(error),
+        _ => {}
+    }
+    // In a shared /tmp, someone else could have made it first, or left a symlink.
+    let metadata = std::fs::symlink_metadata(&dir)?;
+    if !metadata.is_dir() || metadata.uid() != uid {
+        return Err(std::io::Error::other(format!(
+            "{} isn't a directory of this user's",
+            dir.display()
+        )));
+    }
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
     Ok(dir)
 }

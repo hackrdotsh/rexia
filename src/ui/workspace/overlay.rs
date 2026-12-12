@@ -1095,8 +1095,9 @@ impl Workspace {
                     .into_iter()
                     .map(|(directory, name)| {
                         let path = format!("{base}/{name}");
+                        // ~ only for home itself: /home/me2 isn't under /home/me.
                         let shown = match path.strip_prefix(&home) {
-                            Some(rest) if !home.is_empty() => format!("~{rest}"),
+                            Some(rest) if !home.is_empty() && (rest.is_empty() || rest.starts_with('/')) => format!("~{rest}"),
                             _ => path.clone(),
                         };
                         Item {

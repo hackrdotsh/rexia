@@ -159,8 +159,9 @@ impl Workspace {
         self.open_confirm(
             "Paste text that runs as it's pasted?".into(),
             format!(
-                "The program in this pane hasn't asked for bracketed paste, so each line break \
-                 runs what comes before it.\n\n{preview}"
+                "The program in this pane hasn't asked for bracketed paste, so line breaks and \
+                 control characters act as if typed: a line break runs what comes before it.\
+                 \n\n{preview}"
             ),
             "Paste".into(),
             super::overlay::Confirm::Paste { block, text },

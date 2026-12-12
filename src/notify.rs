@@ -151,7 +151,7 @@ async fn run(
                         replaces,
                         APP_ID,
                         &note.summary,
-                        &note.body,
+                        &plain_body(&note.body),
                         &["default", "Show"],
                         hints,
                         -1,
@@ -194,9 +194,25 @@ async fn run(
     Ok(())
 }
 
+/// A body as plain text. Many notification daemons read it as markup, and programs in
+/// terminals write it, so it mustn't add links or images.
+fn plain_body(body: &str) -> String {
+    body.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bodies_stay_plain_text() {
+        assert_eq!(
+            plain_body("<a href=\"x\">a & b</a>"),
+            "&lt;a href=\"x\"&gt;a &amp; b&lt;/a&gt;"
+        );
+    }
     use std::{
         process::{Child, Command, Stdio},
         sync::{Arc, Mutex},

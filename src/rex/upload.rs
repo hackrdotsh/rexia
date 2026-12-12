@@ -230,10 +230,11 @@ pub fn shell_quote(path: &str) -> String {
     }
 }
 
-/// Whether pasting `text` could run a command before it can be read: a line break when the
-/// program hasn't asked for bracketed paste, or anything that would end a bracketed paste.
+/// Whether pasting `text` could run a command before it can be read: a line break or other
+/// control character when the program hasn't asked for bracketed paste (a shell's line
+/// editor acts on Ctrl-O or Escape too), or anything that would end a bracketed paste.
 pub fn unsafe_paste(text: &str, bracketed: bool) -> bool {
-    text.contains("\x1b[201~") || (!bracketed && (text.contains('\n') || text.contains('\r')))
+    text.contains("\x1b[201~") || (!bracketed && text.chars().any(|c| c.is_control() && c != '\t'))
 }
 
 #[cfg(test)]
@@ -249,6 +250,10 @@ mod tests {
         assert!(!unsafe_paste("rm -rf x\n", true));
         assert!(unsafe_paste("a\x1b[201~b", true));
         assert!(!unsafe_paste("one line", false));
+        assert!(!unsafe_paste("a\tb", false));
+        assert!(unsafe_paste("ls\x0f", false));
+        assert!(unsafe_paste("a\x1bb", false));
+        assert!(!unsafe_paste("ls\x0f", true));
         let id = uuid();
         assert_eq!(id.len(), 36);
         assert_eq!(&id[14..15], "4");

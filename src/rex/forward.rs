@@ -103,6 +103,7 @@ fn spawn_forward(
     local_port: u16,
 ) -> std::io::Result<Child> {
     let mut command = Command::new(install::program());
+    // The server names the session, so it's joined to its flag, never read as one.
     command
         .args([
             "-S",
@@ -110,8 +111,7 @@ fn spawn_forward(
             "--autostart=false",
             "forward",
             "open",
-            "--session",
-            session,
+            &format!("--session={session}"),
             "--bind",
             LOCAL_HOST,
             "--port",

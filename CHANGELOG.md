@@ -26,6 +26,12 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the host on screen, and never open over one of Rexia's own questions. Before,
   a host in the background could put a look-alike question over a confirmation
   and take the keys typed into it.
+- Desktop notifications show a program's text as text, not markup, so it
+  can't add links or images.
+- Pasting text with control characters other than tabs, such as Escape or
+  Ctrl-O, asks first when the program hasn't asked for bracketed paste.
+- Without `XDG_RUNTIME_DIR`, Rexia refuses a `/tmp/rexia-<uid>` directory that
+  another user made or that is a symlink.
 - A home server on another machine can no longer add hosts at a socket on
   this computer, which Rexia trusts as this computer.
 - Settings › Client & Hosts marks a host at a plain `http://` or `ws://`
