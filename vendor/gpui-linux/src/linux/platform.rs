@@ -1357,6 +1357,21 @@ pub(super) fn read_fd_with_timeout(
     }
 }
 
+/// Files a file manager copied, from a `text/uri-list` body: `None` unless it names at
+/// least one local file.
+#[cfg(any(feature = "wayland", feature = "x11"))]
+pub(super) fn copied_files(bytes: &[u8]) -> Option<gpui::ClipboardItem> {
+    let paths = super::file_list::paths(bytes);
+    if paths.is_empty() {
+        return None;
+    }
+    Some(gpui::ClipboardItem {
+        entries: vec![gpui::ClipboardEntry::ExternalPaths(gpui::ExternalPaths(
+            paths.into(),
+        ))],
+    })
+}
+
 #[cfg(any(feature = "wayland", feature = "x11"))]
 pub(super) const DEFAULT_CURSOR_ICON_NAME: &str = "left_ptr";
 

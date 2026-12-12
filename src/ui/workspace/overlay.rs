@@ -183,6 +183,11 @@ pub enum Confirm {
         block: String,
         text: String,
     },
+    /// Upload pasted files to the machine a terminal runs on.
+    Upload {
+        block: String,
+        paths: Vec<std::path::PathBuf>,
+    },
     CloseSession {
         id: String,
     },
@@ -198,6 +203,7 @@ impl Confirm {
     fn keep_label(&self) -> &'static str {
         match self {
             Self::Paste { .. }
+            | Self::Upload { .. }
             | Self::Close(_)
             | Self::ResetShortcut { .. }
             | Self::OpenFile(_) => "Cancel",
@@ -1371,6 +1377,13 @@ impl Workspace {
                 if let Some(pane) = self.panes.get(&block) {
                     pane.read(cx).paste_text(text);
                 }
+            }
+            Confirm::Upload { block, paths } => {
+                let files = paths
+                    .into_iter()
+                    .map(crate::rex::upload::Source::Path)
+                    .collect();
+                self.start_upload(block, files, cx);
             }
             Confirm::Close(target) => self.close_now(target),
             Confirm::ResetShortcut { action, from } => self.reset_now(&action, Some(from), cx),

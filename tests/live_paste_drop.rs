@@ -1,11 +1,13 @@
 //! Pasting and dropping on a terminal on this machine, against a real Rex server named by
-//! REXIA_TEST_SERVER: a paste that would run as it's pasted asks first, copied files paste as
-//! their quoted paths, an image pastes as a file only this user can read, and dropped files
+//! REXIA_TEST_SERVER: a paste that would run as it's pasted asks first, file:// text stays text,
+//! copied files paste as their quoted paths, an image pastes as a file only this user can read, and dropped files
 //! type their paths.
 mod common;
 
 use common::{Harness, Sessions, focused_text};
-use gpui::{ClipboardItem, ExternalPaths, FileDropEvent, Image, ImageFormat, PlatformInput};
+use gpui::{
+    ClipboardEntry, ClipboardItem, ExternalPaths, FileDropEvent, Image, ImageFormat, PlatformInput,
+};
 use std::os::unix::fs::PermissionsExt;
 
 fn paste(h: &mut Harness, item: ClipboardItem) {
@@ -78,17 +80,31 @@ fn pastes_ask_when_unsafe_and_files_paste_as_paths() {
     h.press("enter");
     interrupt(&mut h);
 
-    // Copied files paste as their paths, quoted for the shell.
+    // Text that reads as a file:// URL is still text: a program could have put it there.
     let dir = tempfile::tempdir().unwrap();
     let spaced = dir.path().join("a b.md");
     std::fs::write(&spaced, "notes").unwrap();
-    paste(
-        &mut h,
-        ClipboardItem::new_string(format!(
-            "file://{}\n",
-            spaced.display().to_string().replace(' ', "%20")
-        )),
+    let url = format!(
+        "file://{}",
+        spaced.display().to_string().replace(' ', "%20")
     );
+    paste(&mut h, ClipboardItem::new_string(url.clone()));
+    h.wait("the URL as text", |m| {
+        focused_text(m)
+            .replace('\n', "")
+            .contains(&url)
+            .then_some(())
+    });
+    println!("file:// text pasted as text");
+    interrupt(&mut h);
+
+    // Files a file manager copied paste as their paths, quoted for the shell.
+    let copied = ClipboardItem {
+        entries: vec![ClipboardEntry::ExternalPaths(ExternalPaths(
+            vec![spaced.clone()].into(),
+        ))],
+    };
+    paste(&mut h, copied);
     let quoted = format!("'{}'", spaced.display());
     h.wait("the copied file's path", |m| {
         focused_text(m)

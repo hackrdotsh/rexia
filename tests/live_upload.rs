@@ -1,11 +1,12 @@
 //! Files dropped on a terminal on another machine are uploaded there, and the terminal types
-//! their paths; a long upload shows its progress and can be cancelled. The other machine is
+//! their paths; pasted files ask first, file:// text never uploads, and only regular files
+//! go; a long upload shows its progress and can be cancelled. The other machine is
 //! an ssh:// host reached through a stand-in for ssh that runs the remote command here, so
 //! the test reaches REXIA_TEST_SERVER (unix://) as a remote host. Needs REXIA_TEST_REX.
 mod common;
 
 use common::{Harness, Sessions, focused_text};
-use gpui::{ExternalPaths, FileDropEvent, PlatformInput};
+use gpui::{ClipboardEntry, ClipboardItem, ExternalPaths, FileDropEvent, PlatformInput};
 use std::{
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
@@ -45,6 +46,15 @@ fn fake_ssh(dir: &Path, rex: &str) -> PathBuf {
     script
 }
 
+fn paste(h: &mut Harness, item: ClipboardItem) {
+    let window = h.window;
+    h.cx.update(|cx| {
+        let pane = window.read(cx).unwrap().focused_terminal().unwrap();
+        pane.update(cx, |pane, cx| pane.paste_item(item, cx));
+    });
+    h.pump();
+}
+
 fn drop_files(h: &mut Harness, files: Vec<PathBuf>) {
     let window = h.window;
     let at = h.cx.update(|cx| {
@@ -63,12 +73,12 @@ fn drop_files(h: &mut Harness, files: Vec<PathBuf>) {
     }));
 }
 
-/// The path the terminal typed for a file named `name`, read off the screen. The terminal
-/// escapes spaces with backslashes, as a shell reads them.
+/// The path the terminal last typed for a file named `name`, read off the screen. The
+/// terminal escapes spaces with backslashes, as a shell reads them.
 fn typed_path(text: &str, name: &str) -> Option<String> {
     let joined = text.replace('\n', "");
     let escaped = name.replace(' ', "\\ ");
-    let end = joined.find(&escaped)? + escaped.len();
+    let end = joined.rfind(&escaped)? + escaped.len();
     let bytes = joined.as_bytes();
     let mut start = end - escaped.len();
     while start > 0 && !(bytes[start - 1] == b' ' && (start < 2 || bytes[start - 2] != b'\\')) {
@@ -137,6 +147,63 @@ fn dropped_files_upload_to_remote_terminals() {
     println!("the upload ended: {ended:?}");
     assert_eq!(ended, Ok(()));
     h.press("ctrl-c");
+
+    // file:// text, as a program on the far side can put on the clipboard with OSC 52,
+    // pastes as text: nothing is read or sent.
+    let secret = dir.path().join("secret.txt");
+    std::fs::write(&secret, "not for the far side\n").unwrap();
+    let url = format!("file://{}", secret.display());
+    paste(&mut h, ClipboardItem::new_string(url.clone()));
+    h.wait("the URL as text", |m| {
+        focused_text(m)
+            .replace('\n', "")
+            .contains(&url)
+            .then_some(())
+    });
+    assert!(h.workspace(|ws| ws.uploads()).is_empty(), "no upload");
+    println!("file:// text pasted as text, nothing uploaded");
+    h.press("ctrl-c");
+
+    // Files a file manager copied upload only once the question says yes.
+    let copied = || ClipboardItem {
+        entries: vec![ClipboardEntry::ExternalPaths(ExternalPaths(
+            vec![secret.clone()].into(),
+        ))],
+    };
+    paste(&mut h, copied());
+    let title = h.wait_ui("the upload question", |ws| ws.confirm_title());
+    println!("pasted files ask: {title:?}");
+    assert!(title.starts_with("Upload secret.txt to "));
+    h.screenshot("upload-confirm");
+    // Enter starts on Cancel.
+    h.press("enter");
+    h.pump();
+    assert_eq!(h.workspace(|ws| ws.confirm_title()), None);
+    assert!(
+        h.workspace(|ws| ws.uploads()).is_empty(),
+        "Cancel sends nothing"
+    );
+    paste(&mut h, copied());
+    h.wait_ui("the upload question", |ws| ws.confirm_title());
+    h.press("tab");
+    h.press("enter");
+    let sent = h.wait("the pasted file's path", |m| {
+        typed_path(&focused_text(m), "secret.txt").filter(|p| p.starts_with('/'))
+    });
+    assert_eq!(
+        std::fs::read(&sent).unwrap(),
+        std::fs::read(&secret).unwrap()
+    );
+    println!("Upload sent it: {sent}");
+    h.press("ctrl-c");
+
+    // Only regular files: a device has no size to promise and never ends.
+    drop_files(&mut h, vec![PathBuf::from("/dev/zero")]);
+    let ended = h.wait_ui("the refused upload", |ws| {
+        ws.last_upload().cloned().filter(Result::is_err)
+    });
+    println!("/dev/zero: {ended:?}");
+    assert!(ended.unwrap_err().contains("isn't a regular file"));
 
     // A big file (the server takes up to 100 MiB) shows its progress, and Cancel stops it
     // with nothing typed.

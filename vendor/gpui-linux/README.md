@@ -1,7 +1,12 @@
-# GPUI Linux fractional-scale patch
+# GPUI Linux patches
 
 Source: the `gpui-pre-linux` 0.3.12 crates.io package. Its Apache license is
 preserved in `LICENSE-APACHE`.
+
+Rexia carries two patches. Keep the remaining upstream code unchanged, and
+remove each patch when a GPUI release includes its fix.
+
+## Fractional scale
 
 `src/linux/wayland/window.rs` changes the output Enter/Leave fallback to use
 integer output scaling only when neither fractional scaling nor
@@ -10,8 +15,7 @@ advertising an older `wl_surface`, Enter could overwrite an already-received
 fractional scale: a 150% window rendered at 200% and was downsampled. This made
 braille and other pixel-aligned terminal content blurry under umbriel.
 
-Keep the remaining upstream code unchanged. Remove this override when a GPUI
-release includes the fix. Run its policy test with:
+Run its policy test with:
 
 ```sh
 cargo test --test fractional_scale
@@ -24,3 +28,20 @@ patch, Wayland tracing showed `preferred_scale(180)` followed by
 the patch, the buffer stays 1302 × 1890. White, yellow, blue and red rows match
 Ghostty's foreground and edge pixels in each 401 × 27 sample. Sway was not a
 sufficient reproduction: its newer surface version avoided the faulty fallback.
+
+## Copied files
+
+Upstream reads only text and images from the clipboard on Linux, so files a
+file manager copied arrive as `file://` text. Rexia can't tell that text from
+text a terminal program wrote with OSC 52, and a remote program could use it to
+make a paste upload a local file. `src/linux/wayland/clipboard.rs` and
+`src/linux/x11/clipboard.rs` read the clipboard's `text/uri-list` first, parsed
+by `src/linux/file_list.rs`, and return its local files as
+`ClipboardEntry::ExternalPaths`. A list with no local files falls back to text.
+The primary selection is unchanged.
+
+Run its parser test with:
+
+```sh
+cargo test --test clipboard_file_list
+```

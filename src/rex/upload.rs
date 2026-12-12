@@ -48,11 +48,18 @@ impl Source {
         }
     }
 
+    /// Its size, refusing anything but a regular file: a device or `/proc` file has no
+    /// size to promise, and may never end.
     fn size(&self) -> Result<u64> {
         Ok(match self {
-            Self::Path(path) => std::fs::metadata(path)
-                .with_context(|| format!("can't read {}", path.display()))?
-                .len(),
+            Self::Path(path) => {
+                let metadata = std::fs::metadata(path)
+                    .with_context(|| format!("can't read {}", path.display()))?;
+                if !metadata.is_file() {
+                    bail!("{} isn't a regular file", path.display());
+                }
+                metadata.len()
+            }
             Self::Bytes { bytes, .. } => bytes.len() as u64,
         })
     }
@@ -138,7 +145,7 @@ pub async fn upload(
             .context("the terminal gave no upload ticket")?
             .to_owned();
         let mut socket = open(&host.endpoint, &ticket).await?;
-        send(&mut socket, &file, &progress).await?;
+        send(&mut socket, &file, size, &progress).await?;
         // An empty message half-closes the stream: that's the whole file.
         socket.send(Message::Binary(Vec::new().into())).await?;
         streams.push(socket);
@@ -171,7 +178,13 @@ async fn open(endpoint: &Endpoint, ticket: &str) -> Result<endpoint::Socket> {
     Ok(socket)
 }
 
-async fn send(socket: &mut endpoint::Socket, file: &Source, progress: &Progress) -> Result<()> {
+/// Send `file`, no more than the `size` the terminal was told to expect.
+async fn send(
+    socket: &mut endpoint::Socket,
+    file: &Source,
+    size: u64,
+    progress: &Progress,
+) -> Result<()> {
     match file {
         Source::Bytes { bytes, .. } => {
             for chunk in bytes.chunks(CHUNK) {
@@ -185,7 +198,8 @@ async fn send(socket: &mut endpoint::Socket, file: &Source, progress: &Progress)
         Source::Path(path) => {
             let mut reader = tokio::fs::File::open(path)
                 .await
-                .with_context(|| format!("can't read {}", path.display()))?;
+                .with_context(|| format!("can't read {}", path.display()))?
+                .take(size);
             let mut buffer = vec![0u8; CHUNK];
             loop {
                 progress.check()?;
@@ -216,23 +230,6 @@ pub fn shell_quote(path: &str) -> String {
     }
 }
 
-/// Paths a file manager copied, written as `file://` URIs one per line, or `None` when the
-/// text is anything else.
-pub fn copied_files(text: &str) -> Option<Vec<PathBuf>> {
-    let lines: Vec<&str> = text
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .collect();
-    if lines.is_empty() {
-        return None;
-    }
-    lines
-        .iter()
-        .map(|l| url::Url::parse(l).ok()?.to_file_path().ok())
-        .collect()
-}
-
 /// Whether pasting `text` could run a command before it can be read: a line break when the
 /// program hasn't asked for bracketed paste, or anything that would end a bracketed paste.
 pub fn unsafe_paste(text: &str, bracketed: bool) -> bool {
@@ -244,15 +241,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quoting_copied_files_and_unsafe_pastes() {
+    fn quoting_and_unsafe_pastes() {
         assert_eq!(shell_quote("/tmp/notes.md"), "/tmp/notes.md");
         assert_eq!(shell_quote("/tmp/a b.md"), "'/tmp/a b.md'");
         assert_eq!(shell_quote("it's"), r"'it'\''s'");
-        assert_eq!(
-            copied_files("file:///tmp/a%20b.md\r\nfile:///tmp/c\n"),
-            Some(vec![PathBuf::from("/tmp/a b.md"), PathBuf::from("/tmp/c")])
-        );
-        assert_eq!(copied_files("just words"), None);
         assert!(unsafe_paste("rm -rf x\n", false));
         assert!(!unsafe_paste("rm -rf x\n", true));
         assert!(unsafe_paste("a\x1b[201~b", true));

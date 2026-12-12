@@ -13,6 +13,14 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   width, and leaves out the session's name while the sidebar beside the panes
   shows it. Tabs along the top or bottom are all one width too.
 
+### Security
+
+- Pasting `file://` text into a terminal on another machine no longer uploads
+  the local files it names. A program there could put such text on the
+  clipboard with OSC 52. Only files a file manager copied paste as files, and
+  pasting them into a terminal on another machine asks before uploading them.
+  Uploads send regular files only.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

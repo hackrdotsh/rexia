@@ -50,6 +50,9 @@ pub enum PaneEvent {
     ConfirmPaste(String),
     /// Files for a terminal on another machine, to upload there.
     Upload(Vec<crate::rex::upload::Source>),
+    /// Pasted files for a terminal on another machine, waiting for a yes before they're
+    /// uploaded there.
+    ConfirmUpload(Vec<std::path::PathBuf>),
     /// Right-click: the menu for the cell at `cell`, shown at `position` in the window.
     ContextMenu {
         position: gpui::Point<Pixels>,
@@ -1091,8 +1094,10 @@ impl TerminalPane {
         }
     }
 
-    /// Paste what a clipboard holds: copied files as their paths, an image as a file, and
-    /// text, after asking when it could run a command before it can be read.
+    /// Paste what a clipboard holds: files a file manager copied as their paths, an image as
+    /// a file, and text, after asking when it could run a command before it can be read.
+    /// Text is always text, even when it reads as `file://` URLs: a program can put any
+    /// text on the clipboard.
     pub fn paste_item(&mut self, item: ClipboardItem, cx: &mut Context<Self>) {
         if self.in_copy_mode() {
             return;
@@ -1100,14 +1105,16 @@ impl TerminalPane {
         use crate::rex::upload::{self, Source};
         for entry in item.entries() {
             if let gpui::ClipboardEntry::ExternalPaths(paths) = entry {
-                let files = paths.paths().iter().cloned().map(Source::Path).collect();
-                return self.paste_files(files, cx);
+                let paths = paths.paths().to_vec();
+                // What a paste holds can't be seen first, so ask before files leave.
+                if !self.host.endpoint.is_local() {
+                    cx.emit(PaneEvent::ConfirmUpload(paths));
+                    return;
+                }
+                return self.paste_files(paths.into_iter().map(Source::Path).collect(), cx);
             }
         }
         if let Some(text) = item.text() {
-            if let Some(paths) = upload::copied_files(&text) {
-                return self.paste_files(paths.into_iter().map(Source::Path).collect(), cx);
-            }
             let bracketed = self.frame().is_some_and(|f| f.bracketed_paste);
             if upload::unsafe_paste(&text, bracketed) {
                 cx.emit(PaneEvent::ConfirmPaste(text));

@@ -800,6 +800,9 @@ impl Workspace {
                         ws.confirm_paste(block.clone(), text.clone(), cx)
                     }
                     PaneEvent::Upload(files) => ws.start_upload(block.clone(), files.clone(), cx),
+                    PaneEvent::ConfirmUpload(paths) => {
+                        ws.confirm_upload(block.clone(), paths.clone(), cx)
+                    }
                 })
                 .detach();
                 self.panes.insert(key, pane);

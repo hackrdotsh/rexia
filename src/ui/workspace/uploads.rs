@@ -168,6 +168,37 @@ impl Workspace {
         );
     }
 
+    /// Pasted files for a terminal on another machine: name them and the machine, and
+    /// ask before they're sent.
+    pub(super) fn confirm_upload(
+        &mut self,
+        block: String,
+        paths: Vec<PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        let host = &self.host().config.label;
+        let title = match paths.as_slice() {
+            [one] => format!("Upload {} to {host}?", Source::Path(one.clone()).name()),
+            many => format!("Upload {} files to {host}?", many.len()),
+        };
+        let mut body: String = paths
+            .iter()
+            .take(6)
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        if paths.len() > 6 {
+            body.push_str(&format!("\n… and {} more", paths.len() - 6));
+        }
+        self.open_confirm(
+            title,
+            body,
+            "Upload".into(),
+            super::overlay::Confirm::Upload { block, paths },
+            cx,
+        );
+    }
+
     /// Uploads under way, as (what, bytes sent, bytes in all), for tests.
     pub fn uploads(&self) -> Vec<(String, u64, u64)> {
         self.uploads
