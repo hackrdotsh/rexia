@@ -22,6 +22,10 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Actions can no longer change the startup command, app links, the SSH agent,
   the rex location or Remote Control. Running one opens that setting instead,
   so neither a host's keymap nor another client can make Rexia run a command.
+- A host's prompts (Lua `rex.prompt`) say which host is asking, come only from
+  the host on screen, and never open over one of Rexia's own questions. Before,
+  a host in the background could put a look-alike question over a confirmation
+  and take the keys typed into it.
 - Pasting `file://` text into a terminal on another machine no longer uploads
   the local files it names. A program there could put such text on the
   clipboard with OSC 52. Only files a file manager copied paste as files, and

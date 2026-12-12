@@ -81,14 +81,20 @@ impl Workspace {
                 cx.notify();
             }
         }
-        let Some((host, request)) = self.hosts.iter().find_map(|host| {
-            host.handle
-                .snapshot()
-                .prompt
-                .map(|request| (host.config.id.clone(), request))
-        }) else {
+        // Only the host on screen may ask, and never over one of rexia's own dialogs: a
+        // host could otherwise put a look-alike over a confirmation, or ask from the
+        // background, and take the keys typed into it. Others wait until they can.
+        if matches!(
+            self.overlay,
+            Some(Overlay::Dialog(_) | Overlay::ScriptPrompt(_))
+        ) {
+            return;
+        }
+        let host = self.host();
+        let Some(request) = host.handle.snapshot().prompt else {
             return;
         };
+        let host = host.config.id.clone();
         let fields = request.prompt.fields();
         let value = fields.value.clone();
         let input = cx.new(|cx| {
@@ -227,8 +233,20 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let fields = prompt.request.prompt.fields();
+        // The server writes the rest; this line is rexia's, so it says who's asking.
+        let asker = self
+            .hosts
+            .iter()
+            .find(|host| host.config.id == prompt.host)
+            .map_or_else(|| prompt.host.clone(), |host| host.config.label.clone());
         let mut body = div().flex().flex_col().gap(px(8.)).p(px(12.)).min_h_0();
         body = body
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(theme.text_muted)
+                    .child(format!("{asker} asks")),
+            )
             .child(div().text_size(px(15.)).child(fields.title.clone()))
             .child(prompt.input.clone());
         if let Prompt::Pick(picker) = &prompt.request.prompt {

@@ -71,4 +71,33 @@ fn scripts_ask_and_resume_without_losing_the_open_palette() {
     let result = ask(&mut h, "prompt_text_fixture", "Enter a note");
     h.press("escape");
     assert_eq!(finish(&mut h, result)["result"]["reason"], "cancelled");
+
+    // Never over one of rexia's own questions: the prompt waits until it's answered,
+    // so a look-alike can't sit over it and take the keys meant for it.
+    h.press("escape");
+    h.run("client.server.restart", json!({}));
+    let confirm = h.wait_ui("rexia's question", |ws| ws.confirm_title());
+    let host = h.host.clone();
+    let payload =
+        json!({"action": "prompt_text_fixture", "origin": "palette", "session_id": session});
+    let (send, receive) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = send.send(request(&host, "client.action", payload));
+    });
+    for _ in 0..10 {
+        h.pump();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert_eq!(
+        h.workspace(|ws| ws.script_prompt_title().map(str::to_owned)),
+        None
+    );
+    assert_eq!(h.workspace(|ws| ws.confirm_title()), Some(confirm));
+    // Enter starts on Keep Running.
+    h.press("enter");
+    h.wait_ui("the prompt, once the question is gone", |ws| {
+        (ws.script_prompt_title() == Some("Enter a note")).then_some(())
+    });
+    h.press("escape");
+    assert_eq!(finish(&mut h, receive)["result"]["reason"], "cancelled");
 }
