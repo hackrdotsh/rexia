@@ -90,9 +90,52 @@ fn keys_modes_lua_bindings_and_remote_control() {
     });
     println!("ctrl+shift+u (Lua function): wrote rexia-lua-key");
 
+    // Remote Control starts off: another client's request is refused and does nothing.
+    let client_id = h.host.snapshot().client_id.unwrap();
+    let refused = h.call_from(
+        &control,
+        "client.perform",
+        json!({"client_id": client_id, "action": "pane.zoom", "session_id": session}),
+    );
+    println!("client.perform with Remote Control off -> {refused:?}");
+    assert!(refused.is_err());
+    for _ in 0..5 {
+        h.pump();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let zoomed = h
+        .host
+        .snapshot()
+        .view()
+        .and_then(|v| v.active_window()?.zoomed_block_id.clone());
+    assert_eq!(zoomed, None, "nothing performed");
+    let window = h.window;
+    h.cx.update(|cx| {
+        window
+            .update(cx, |ws, _, cx| {
+                ws.update_settings(|s| s.remote_control = true, cx)
+            })
+            .unwrap()
+    });
+
+    // With it on, settings that run programs still can't be changed from outside.
+    let startup = h.call_from(
+        &control,
+        "client.perform",
+        json!({"client_id": client_id, "action": "client.setting.terminal.startup_command",
+            "args": {"value": "sh -c 'touch /tmp/rexia-pwned'"}}),
+    );
+    println!("client.perform startup_command -> {startup:?}");
+    assert_eq!(
+        h.workspace(|ws| ws.settings.terminal.startup_command.clone()),
+        rexia::settings::Settings::default()
+            .terminal
+            .startup_command
+    );
+    h.press("escape");
+
     // Remote control: Quick Look no longer requires a pointer position; an unknown
     // action still fails rather than being acknowledged as performed.
-    let client_id = h.host.snapshot().client_id.unwrap();
     let zoom = h.call_from(
         &control,
         "client.perform",

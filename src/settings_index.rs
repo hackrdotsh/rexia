@@ -394,6 +394,7 @@ const NAMES: &[(&str, &str, &str)] = &[
         "Terminal theme in light mode",
     ),
     ("client_label", "client-label", "Client name"),
+    ("remote_control", "remote-control", "Remote Control"),
     ("ssh_agent", "ssh-agent-socket", "SSH agent socket"),
     (
         "rex_location",
@@ -457,7 +458,12 @@ pub fn entries() -> Vec<Entry> {
     ] {
         walk(&settings[key], key, section, &mut result);
     }
-    for key in ["client_label", "ssh_agent", "rex_location"] {
+    for key in [
+        "client_label",
+        "remote_control",
+        "ssh_agent",
+        "rex_location",
+    ] {
         walk(
             &settings[key],
             key,
@@ -478,6 +484,20 @@ pub fn entries() -> Vec<Entry> {
         default: json!([]),
     });
     result
+}
+
+/// Settings an action can't change, only open in Settings: they choose programs rexia
+/// runs, which apps links may open unasked, or whether other clients can act. Actions
+/// can come from a server's keymap or another client, which mustn't reach this machine.
+pub fn settings_only(path: &str) -> bool {
+    matches!(
+        path,
+        "terminal.startup_command"
+            | "terminal.app_links"
+            | "rex_location"
+            | "ssh_agent"
+            | "remote_control"
+    )
 }
 
 pub fn find(path_or_id: &str) -> Option<Entry> {

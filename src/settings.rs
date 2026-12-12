@@ -792,6 +792,9 @@ pub struct Settings {
     pub host_icons: std::collections::BTreeMap<String, PathBuf>,
     /// The label this client shows in `rex client ls`.
     pub client_label: Option<String>,
+    /// Whether other clients, such as `rex do` on any connected host, may perform rexia's
+    /// actions (`client.perform`). Off unless the user turns it on.
+    pub remote_control: bool,
     pub interface: InterfaceSettings,
     pub sidebar: SidebarSettings,
     pub terminal: TerminalSettings,
@@ -883,6 +886,7 @@ impl Default for Settings {
             host_order: Vec::new(),
             host_icons: Default::default(),
             client_label: None,
+            remote_control: false,
             interface: InterfaceSettings::default(),
             sidebar: SidebarSettings::default(),
             terminal: TerminalSettings::default(),

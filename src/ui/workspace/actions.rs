@@ -295,7 +295,8 @@ impl Workspace {
         report
     }
 
-    /// Answer other clients' `client.perform` requests.
+    /// Answer other clients' `client.perform` requests, while Remote Control is on. Any
+    /// program on a connected host can send one, so they're refused by default.
     pub(super) fn handle_performs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let requests: Vec<PerformRequest> = std::mem::take(
             &mut self
@@ -316,7 +317,11 @@ impl Workspace {
             } else {
                 request.args.clone()
             };
-            let result = if actions::find(&request.action).is_some() {
+            let result = if !self.settings.remote_control {
+                Err(refused(
+                    "Remote Control is off. Turn it on in rexia's Settings › Client & Hosts.",
+                ))
+            } else if actions::find(&request.action).is_some() {
                 self.run_action(&request.action, args, &request.origin, target, window, cx)
             } else {
                 Err((

@@ -88,6 +88,7 @@ fn muted_tabs_stay_quiet_and_keep_their_mark() {
     let sessions = Sessions::create(&control, "rexia-mute");
     let session = sessions.ids[0].clone();
     let mut settings = common::test_settings(&address, &session);
+    settings.remote_control = true;
     settings
         .shortcuts
         .insert("client.tab.mute".into(), vec!["ctrl+alt+m".into()]);

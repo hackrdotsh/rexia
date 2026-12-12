@@ -15,6 +15,13 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- Settings › Client & Hosts › Remote Control, off by default as in Rex. Until
+  it's on, Rexia refuses actions that `rex do` and other clients ask for, from
+  any host. Before, a program on any connected host could have Rexia paste the
+  clipboard, open links or change settings, including the startup command.
+- Actions can no longer change the startup command, app links, the SSH agent,
+  the rex location or Remote Control. Running one opens that setting instead,
+  so neither a host's keymap nor another client can make Rexia run a command.
 - Pasting `file://` text into a terminal on another machine no longer uploads
   the local files it names. A program there could put such text on the
   clipboard with OSC 52. Only files a file manager copied paste as files, and

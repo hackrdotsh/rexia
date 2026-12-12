@@ -2562,14 +2562,26 @@ impl Workspace {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let client = vec![self.indexed_field_row(
-            "client-label",
-            "Client label",
-            "Names this computer in `rex client ls`. Enter applies.",
-            &page.label,
-            theme,
-            cx,
-        )];
+        let client = vec![
+            self.indexed_field_row(
+                "client-label",
+                "Client label",
+                "Names this computer in `rex client ls`. Enter applies.",
+                &page.label,
+                theme,
+                cx,
+            ),
+            self.toggle_row(
+                "remote-control",
+                "Remote Control",
+                "Lets `rex do` and other clients on any connected host perform rexia's \
+                 actions, such as pasting your clipboard or changing settings.",
+                |s| s.remote_control,
+                |s, on| s.remote_control = on,
+                theme,
+                cx,
+            ),
+        ];
         let mut hosts = Vec::new();
         // While a host is dragged, the rows show the order it would drop into.
         let mut order: Vec<usize> = (0..self.hosts.len()).collect();

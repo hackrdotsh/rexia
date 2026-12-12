@@ -359,8 +359,11 @@ Working:
   shared memory name things on that machine, so only directly sent images show.
 - The server's keymap, including modes, sequences and init.lua bindings. rexia's
   defaults apply until the server answers.
-- Remote control: other clients' `client.perform` requests run in rexia and are answered
-  with `client.reply`.
+- Remote control: with Settings › Client & Hosts › Remote Control on (off by default, as
+  in Rex), other clients' `client.perform` requests run in rexia and are answered with
+  `client.reply`; otherwise they're refused. Actions, from any client or a server's keymap,
+  can't change the startup command, app links, the SSH agent, the rex location or Remote
+  Control itself: those open in Settings instead.
 - Program status (OSC 7501): badges on tabs, sessions and pane headers; the activity list;
   desktop notifications for panes out of view that open the pane when clicked; sounds
   from the desktop's sound theme.

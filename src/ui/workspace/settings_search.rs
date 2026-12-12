@@ -182,6 +182,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         let path = &entry.path;
+        if index::settings_only(path) {
+            return self.open_indexed_setting(path, window, cx);
+        }
         let current = index::value(&self.settings, path);
         let flag = |name: &str| args[name].as_bool() == Some(true);
         let plain = args.get("value").is_none()
