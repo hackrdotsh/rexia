@@ -26,6 +26,9 @@ and rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the host on screen, and never open over one of Rexia's own questions. Before,
   a host in the background could put a look-alike question over a confirmation
   and take the keys typed into it.
+- Opening a file from a terminal on another machine in its default app asks
+  first; previews still show straight away. Downloads from another machine
+  stop at 1 GiB.
 - A terminal from a server can be at most 2000 columns by 1000 rows, so a
   server can't make Rexia run out of memory with one resize.
 - Pasting `file://` text into a terminal on another machine no longer uploads

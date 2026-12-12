@@ -30,7 +30,12 @@ pub enum Shown {
 
 enum PreparedFile {
     Show(Shown),
-    Confirm { uri: String, path: String },
+    /// Ask before opening: the file can run code, or it came from another machine.
+    Confirm {
+        uri: String,
+        path: String,
+        runnable: bool,
+    },
 }
 
 impl Workspace {
@@ -82,6 +87,8 @@ impl Workspace {
         let block = block.to_owned();
         let directory = self.download_directory.clone();
         let label = self.host().config.label.clone();
+        let remote = !host.endpoint.is_local();
+        let source = label.clone();
         let bus = self.preview_bus.clone();
         let cancelled = Arc::new(AtomicBool::new(false));
         self.preview_cancel = Some(cancelled.clone());
@@ -115,14 +122,19 @@ impl Workspace {
                 let (checked, runnable) = quick_look::inspect_file(&full, Path::new(&path))
                     .map_err(|error| format!("Couldn't open {path}: {error}"))?;
                 let uri = quick_look::file_uri(&checked);
+                let confirm = |uri| PreparedFile::Confirm {
+                    uri,
+                    path: checked.to_string_lossy().escape_debug().to_string(),
+                    runnable,
+                };
                 if runnable {
-                    return Ok(PreparedFile::Confirm {
-                        uri,
-                        path: checked.to_string_lossy().escape_debug().to_string(),
-                    });
+                    return Ok(confirm(uri));
                 }
                 if preview && quick_look::preview(bus.as_deref(), &uri).is_ok() {
                     Ok(PreparedFile::Show(Shown::Previewer(uri)))
+                } else if remote {
+                    // Whatever app opens it reads what the other machine wrote.
+                    Ok(confirm(uri))
                 } else {
                     Ok(PreparedFile::Show(Shown::Opener(uri)))
                 }
@@ -142,11 +154,24 @@ impl Workspace {
                 }
                 match result {
                     Ok(PreparedFile::Show(shown)) => ws.finish_file_open(shown, cx),
-                    Ok(PreparedFile::Confirm { uri, path }) => {
+                    Ok(PreparedFile::Confirm {
+                        uri,
+                        path,
+                        runnable: true,
+                    }) => {
                         ws.open_confirm(
                             "Open this file?".into(),
                             format!("{path}\n\nOpening this file may run code on this computer."),
                             "Open Anyway".into(),
+                            Confirm::OpenFile(uri),
+                            cx,
+                        );
+                    }
+                    Ok(PreparedFile::Confirm { uri, path, .. }) => {
+                        ws.open_confirm(
+                            format!("Open this file from {source}?"),
+                            format!("{path}\n\nIt opens in its default app."),
+                            "Open".into(),
                             Confirm::OpenFile(uri),
                             cx,
                         );

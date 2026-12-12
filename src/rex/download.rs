@@ -7,6 +7,10 @@ use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
 use tokio_tungstenite::tungstenite::Message;
 
+/// The largest file a host can send: the server decides what the stream carries, and
+/// shouldn't be able to fill this computer's disk.
+const MAX_SIZE: u64 = 1 << 30;
+
 /// A safe directory component for a host label; labels are not local paths.
 pub fn host_directory(label: &str) -> String {
     let name: String = label
@@ -53,6 +57,9 @@ pub async fn download(
     if name.is_empty() || matches!(name, "." | "..") || name.contains(['/', '\\', '\0']) {
         bail!("the host gave an invalid file name");
     }
+    if reply["size"].as_u64().is_some_and(|size| size > MAX_SIZE) {
+        bail!("it's larger than {} GiB", MAX_SIZE >> 30);
+    }
     let ticket = reply["ticket"]
         .as_str()
         .context("the host gave no download ticket")?;
@@ -83,12 +90,19 @@ pub async fn download(
         }
     };
     let result: Result<()> = async {
+        let mut written = 0u64;
         loop {
             let message = tokio::time::timeout(std::time::Duration::from_secs(30), socket.next())
                 .await
                 .context("the download stopped responding")?;
             match message {
-                Some(Ok(Message::Binary(bytes))) => file.write_all(&bytes).await?,
+                Some(Ok(Message::Binary(bytes))) => {
+                    written += bytes.len() as u64;
+                    if written > MAX_SIZE {
+                        bail!("it's larger than {} GiB", MAX_SIZE >> 30);
+                    }
+                    file.write_all(&bytes).await?
+                }
                 Some(Ok(Message::Close(Some(frame)))) if u16::from(frame.code) == 1000 => {
                     file.flush().await?;
                     return Ok(());

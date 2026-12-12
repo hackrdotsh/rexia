@@ -112,6 +112,13 @@ fn remote_files_download_before_preview_or_open() {
         modifiers,
         click_count: 1,
     }));
+    // What another machine wrote opens in its app only once the question says yes.
+    let title = h.wait_ui("the open question", |ws| ws.confirm_title());
+    println!("opening a remote file asks: {title:?}");
+    assert!(title.starts_with("Open this file from "));
+    assert!(opened.borrow().is_empty());
+    h.press("tab");
+    h.press("enter");
     h.wait_ui("remote file opened", |_| {
         (!opened.borrow().is_empty()).then_some(())
     });
