@@ -2,7 +2,7 @@
 use super::{Workspace, status_motion::StatusMotion};
 use crate::{
     rex::{activity::ProgramState, host::HostModel, view::Window},
-    settings::{InterfaceSettings, ShellIconTheme, TabIconColor},
+    settings::{ActivityDotPosition, InterfaceSettings, ShellIconTheme, TabIconColor},
     ui::{
         icons::icon,
         theme::{Theme, color},
@@ -100,6 +100,31 @@ pub fn icon_look(item: TabIcon, _shell: ShellIconTheme, text: Hsla, theme: &Them
 pub fn stack_width(size: f32, count: u8) -> f32 {
     let tile = size + 4.;
     tile + icon_offset(usize::from(count.max(1)) - 1, tile)
+}
+
+/// Split the visible status between the icon and the right side of the tab.
+pub fn status_positions(
+    status: Option<ProgramState>,
+    position: ActivityDotPosition,
+) -> (Option<ProgramState>, Option<ProgramState>) {
+    match status {
+        None | Some(ProgramState::Idle) => (None, None),
+        Some(ProgramState::Working) => (status, None),
+        _ if position == ActivityDotPosition::Right => (None, status),
+        _ => (status, None),
+    }
+}
+
+pub fn right_status(state: ProgramState, motion: &StatusMotion, theme: &Theme) -> AnyElement {
+    let mut mark = super::status_slot()
+        .relative()
+        .child(super::dot(super::state_color(state, theme), 5.));
+    if matches!(state, ProgramState::Blocked | ProgramState::Error)
+        && let Some(hop) = motion.hop()
+    {
+        mark = mark.top(px(-hop));
+    }
+    mark.into_any_element()
 }
 
 /// A tab's icons in a column `width` wide, marked with its programs' status.
@@ -290,6 +315,24 @@ pub fn icon_limit(interface: &InterfaceSettings, vertical: bool) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_attention_and_done_dots_move() {
+        use ActivityDotPosition::{OnIcon, Right};
+        use ProgramState::*;
+        for position in [OnIcon, Right] {
+            assert_eq!(status_positions(None, position), (None, None));
+            assert_eq!(status_positions(Some(Idle), position), (None, None));
+            assert_eq!(
+                status_positions(Some(Working), position),
+                (Some(Working), None)
+            );
+        }
+        for state in [Blocked, Error, Done] {
+            assert_eq!(status_positions(Some(state), OnIcon), (Some(state), None));
+            assert_eq!(status_positions(Some(state), Right), (None, Some(state)));
+        }
+    }
 
     #[test]
     fn colored_icons_take_program_and_shell_colors() {

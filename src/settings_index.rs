@@ -68,7 +68,9 @@ pub fn group(path: &str) -> &'static str {
             "advanced"
         }
     } else if path.starts_with("notifications.") {
-        if path.matches('.').count() > 1 || field == "activity_in_tabs" {
+        if path.matches('.').count() > 1
+            || matches!(field, "activity_in_tabs" | "activity_dot_position")
+        {
             "program-activity"
         } else if field == "notice_position" {
             "in-app-notifications"
@@ -366,6 +368,11 @@ const NAMES: &[(&str, &str, &str)] = &[
         "Show activity in tabs",
     ),
     (
+        "notifications.activity_dot_position",
+        "activity-dot-position",
+        "Activity dot position",
+    ),
+    (
         "notifications.system_notifications",
         "system-notifications",
         "Show desktop notifications",
@@ -613,6 +620,7 @@ pub fn choices(path: &str) -> Vec<Value> {
         ],
         "terminal.text_styles" => &["both", "bold_only", "italic_only", "neither"],
         "terminal.font_smoothing" => &["grayscale", "subpixel"],
+        "notifications.activity_dot_position" => &["on_icon", "right"],
         "notifications.notice_position" => &[
             "top_left",
             "top_center",

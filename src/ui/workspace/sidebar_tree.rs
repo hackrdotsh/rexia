@@ -545,7 +545,10 @@ impl Workspace {
             let (label, path) = titles::sidebar_tab_title(window, model);
             // Across the bar a tab shows its title alone, as tab strips do.
             let path = path.filter(|_| !horizontal);
-            let mark = self.tab_mark(index, window, model);
+            let (icon_status, right_status) = tab_icons::status_positions(
+                self.tab_mark(index, window, model).map(|(state, _)| state),
+                self.settings.notifications.activity_dot_position,
+            );
             let active_fill = theme.overlay(SIDEBAR_SELECTED);
             let (offset, grabbed) = preview.as_ref().map_or((px(0.), false), |preview| {
                 preview.placement(&window_id, cx.reduce_motion())
@@ -601,7 +604,7 @@ impl Workspace {
                                 tab_icons::icon_limit(&self.settings.interface, true),
                             ),
                             13.,
-                            mark.map(|(state, _)| state),
+                            icon_status,
                             row_surface,
                             &motion,
                             theme,
@@ -639,6 +642,9 @@ impl Workspace {
                     .when(self.tab_muted(index, window.id()), |d| {
                         d.child(muted_mark(theme.text_muted, theme))
                     })
+                    .children(
+                        right_status.map(|state| tab_icons::right_status(state, &motion, theme)),
+                    )
                     // Close, shown while the pointer is on the row.
                     .when(selected, |d| {
                         d.child(
