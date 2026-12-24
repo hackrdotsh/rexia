@@ -76,10 +76,15 @@ fn sidebar_spaces_expand_without_switching_and_stay_open_on_focus_changes() {
         m.views.get(&second)?.active_window_id.clone()
     });
     let row = |id: &str| format!("side-tab:{id}");
-    let add = h.wait_ui("add tab button in the second space", |ws| {
-        ws.element_bounds(&format!("session-new-tab:0:{second}"))
+    // The row's buttons slide in under the pointer.
+    let space = h.wait_ui("the second space's row", |ws| {
+        ws.element_bounds(&second_disclosure)
     });
-    move_to(&mut h, add.center());
+    move_to(&mut h, space.center());
+    let add = h.wait_ui("add tab button in the second space", |ws| {
+        let add = ws.element_bounds(&format!("session-new-tab:0:{second}"))?;
+        (add.right() < space.right() - px(20.)).then_some(add)
+    });
     click(&mut h, add.center(), MouseButton::Left);
     let added = h.wait("a new tab in the background space", |m| {
         m.views
@@ -235,6 +240,7 @@ fn sidebar_tabs_close_on_hover_and_menus_beat_cards() {
         bounds.center().y,
     );
     move_to(&mut h, close);
+    h.settle_row();
     h.screenshot("side-tab-close");
     click(&mut h, close, MouseButton::Left);
     let left = h.wait("the tab closed", |m| {
@@ -248,6 +254,7 @@ fn sidebar_tabs_close_on_hover_and_menus_beat_cards() {
     let bounds = row(&mut h, &second);
     let close = point(bounds.right() - px(20.), bounds.center().y);
     move_to(&mut h, close);
+    h.settle_row();
     click(&mut h, close, MouseButton::Left);
     h.wait("the space closes with its last tab", |m| {
         m.session(&sessions.ids[0]).is_none().then_some(())

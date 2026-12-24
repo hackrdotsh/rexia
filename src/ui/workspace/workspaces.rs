@@ -11,6 +11,7 @@ use super::{
     dragging::Side as DropSide,
     overlay::{Confirm, ListKind, RenameTarget},
     preferences,
+    row_actions::RowEnd,
     sidebar::sidebar_list,
     sidebar_views::view_title,
     status_marks, tab_icons,
@@ -1032,6 +1033,7 @@ impl Workspace {
         &self,
         filter: Option<&str>,
         titled: bool,
+        window: &Window,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
@@ -1076,7 +1078,7 @@ impl Workspace {
             .workspaces
             .iter()
             .filter(|w| filter.is_none_or(|query| fuzzy::score(query, &w.name).is_some()))
-            .map(|workspace| self.workspace_row(workspace, &model, theme, cx))
+            .map(|workspace| self.workspace_row(workspace, &model, window, theme, cx))
             .collect();
         sidebar_list(horizontal, if horizontal { 6. } else { 2. })
             .relative()
@@ -1091,10 +1093,13 @@ impl Workspace {
         &self,
         workspace: &panes::Workspace,
         model: &HostModel,
+        window: &Window,
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = workspace.id.clone();
+        let row_key = format!("workspace:{id}");
+        let horizontal = self.sidebar_horizontal();
         let active = self.workspaces.open.as_ref() == Some(&id);
         let interface = &self.settings.interface;
         let (_, text, height) = interface.sidebar_text_size.metrics();
@@ -1127,7 +1132,7 @@ impl Workspace {
         let (opened, menu, closed) = (id.clone(), id.clone(), id.clone());
         div()
             .id(SharedString::from(format!("workspace-{id}")))
-            .group("workspace-row")
+            .map(|d| self.track_row_hover(d, row_key.clone(), cx))
             .relative()
             .flex()
             .items_center()
@@ -1135,7 +1140,7 @@ impl Workspace {
             .pl(px(6.))
             .pr(px(4.))
             .h(px(height))
-            .when(self.sidebar_horizontal(), |d| d.flex_none().max_w(px(200.)))
+            .when(horizontal, |d| d.flex_none().max_w(px(200.)))
             .rounded(theme.radius())
             .border_1()
             .border_color(theme.text.opacity(0.))
@@ -1162,19 +1167,23 @@ impl Workspace {
                     .child(workspace.name.clone()),
             )
             .child(
-                div()
-                    .invisible()
-                    .group_hover("workspace-row", |d| d.visible())
-                    .child(
-                        small_icon_button(
-                            SharedString::from(format!("workspace-delete-{id}")),
-                            "x",
-                            theme.text_muted,
-                            theme,
-                            cx.listener(move |ws, _, _, cx| ws.ask_delete_workspace(&closed, cx)),
-                        )
-                        .tooltip(self.tip("client.workspace.delete", None)),
-                    ),
+                self.row_actions(
+                    &row_key,
+                    RowEnd {
+                        gap: 8.,
+                        reserve: horizontal,
+                    },
+                    [small_icon_button(
+                        SharedString::from(format!("workspace-delete-{id}")),
+                        "x",
+                        theme.text_muted,
+                        theme,
+                        cx.listener(move |ws, _, _, cx| ws.ask_delete_workspace(&closed, cx)),
+                    )
+                    .tooltip(self.tip("client.workspace.delete", None))],
+                    window,
+                    cx,
+                ),
             )
             .on_mouse_down(
                 MouseButton::Right,

@@ -4,7 +4,7 @@
 //! the filter; along the top or bottom they run across one row that scrolls sideways.
 use super::{
     SIDEBAR_HOVER, SIDEBAR_SELECTED, Workspace, close_guard, disclosure_color, dragging,
-    hover_card, muted_mark, sidebar::sidebar_list, status_marks, tab_icons,
+    hover_card, muted_mark, row_actions::RowEnd, sidebar::sidebar_list, status_marks, tab_icons,
 };
 use crate::{
     rex::{host::HostModel, view::View},
@@ -113,12 +113,13 @@ impl Workspace {
                 crate::rex::host::Connection::Connecting => Some("Connecting…".to_owned()),
                 crate::rex::host::Connection::Disconnected(reason) => Some(reason.clone()),
             };
+            let host_key = format!("host-row:{host_id}");
             let mut group = sidebar_list(horizontal, if horizontal { 6. } else { 2. })
                 .flex_none()
                 .child(
                     div()
                         .id(SharedString::from(format!("host-row-{host_id}")))
-                        .group("host-row")
+                        .map(|d| self.track_row_hover(d, host_key.clone(), cx))
                         .relative()
                         .flex()
                         .items_center()
@@ -171,16 +172,23 @@ impl Workspace {
                                 ),
                         )
                         .child(
-                            small_icon_button(
-                                SharedString::from(format!("host-new-{index}")),
-                                "plus",
-                                theme.text_muted,
-                                theme,
-                                cx.listener(move |ws, _, _, cx| ws.new_session(index, cx)),
-                            )
-                            .invisible()
-                            .when(hover, |d| d.group_hover("host-row", |d| d.visible()))
-                            .tooltip(self.tip("session.new", None)),
+                            self.row_actions(
+                                &host_key,
+                                RowEnd {
+                                    gap: 0.,
+                                    reserve: horizontal,
+                                },
+                                [small_icon_button(
+                                    SharedString::from(format!("host-new-{index}")),
+                                    "plus",
+                                    theme.text_muted,
+                                    theme,
+                                    cx.listener(move |ws, _, _, cx| ws.new_session(index, cx)),
+                                )
+                                .tooltip(self.tip("session.new", None))],
+                                window,
+                                cx,
+                            ),
                         ),
                 );
             if collapsed {
@@ -238,6 +246,7 @@ impl Workspace {
                 let (offset, grabbed) = preview.as_ref().map_or((px(0.), false), |preview| {
                     preview.placement(&id, cx.reduce_motion())
                 });
+                let row_key = format!("session:{index}:{id}");
                 let mut session_group = sidebar_list(horizontal, 2.)
                     .id(SharedString::from(format!("session-group-{index}-{id}")))
                     .relative()
@@ -336,11 +345,13 @@ impl Workspace {
                             }))
                             // Row actions, shown while the pointer is on the row.
                             .child(
-                                div()
-                                    .flex()
-                                    .invisible()
-                                    .when(hover, |d| d.group_hover("session-row", |d| d.visible()))
-                                    .child(
+                                self.row_actions(
+                                    &row_key,
+                                    RowEnd {
+                                        gap: 4.,
+                                        reserve: horizontal,
+                                    },
+                                    [
                                         small_icon_button(
                                             SharedString::from(format!(
                                                 "session-new-tab-{index}-{id}"
@@ -371,8 +382,6 @@ impl Workspace {
                                             cx,
                                         ))
                                         .tooltip(self.tip("client.tab.new", None)),
-                                    )
-                                    .child(
                                         small_icon_button(
                                             SharedString::from(format!(
                                                 "session-close-{index}-{id}"
@@ -389,10 +398,13 @@ impl Workspace {
                                             },
                                         )
                                         .tooltip(self.tip("session.close", None)),
-                                    ),
+                                    ],
+                                    window,
+                                    cx,
+                                ),
                             )
                             .relative()
-                            .group("session-row")
+                            .map(|d| self.track_row_hover(d, row_key, cx))
                             .child(self.track_bounds(format!("session:{index}:{id}"), cx))
                             .on_mouse_down(MouseButton::Left, {
                                 let id = id.clone();
@@ -540,6 +552,7 @@ impl Workspace {
             if insertion.as_ref().and_then(|before| before.as_deref()) == Some(window.id()) {
                 rows.push(gap());
             }
+            let row_key = format!("tab:{window_id}");
             let (label, path) = titles::sidebar_tab_title(window, model);
             // Across the bar a tab shows its title alone, as tab strips do.
             let path = path.filter(|_| !horizontal);
@@ -551,7 +564,7 @@ impl Workspace {
             rows.push(
                 div()
                     .id(SharedString::from(format!("side-tab-{window_id}")))
-                    .group("side-tab")
+                    .map(|d| self.track_row_hover(d, row_key.clone(), cx))
                     // Tabs in a row are all one width, as tab strips' are.
                     .when(horizontal, |d| d.left(offset).flex_none().w(px(TAB_WIDTH)))
                     .when(!horizontal, |d| d.top(offset).ml(px(2. * indent)))
@@ -640,28 +653,32 @@ impl Workspace {
                     // Close, shown while the pointer is on the row.
                     .when(selected, |d| {
                         d.child(
-                            div()
-                                .invisible()
-                                .when(hover, |d| d.group_hover("side-tab", |d| d.visible()))
-                                .child(
-                                    small_icon_button(
-                                        SharedString::from(format!("side-tab-close-{window_id}")),
-                                        "x",
-                                        if active { theme.text } else { theme.text_muted },
-                                        theme,
-                                        {
-                                            let id = window_id.clone();
-                                            cx.listener(move |ws, _, _, cx| {
-                                                cx.stop_propagation();
-                                                ws.request_close(
-                                                    close_guard::CloseTarget::Tab(id.clone()),
-                                                    cx,
-                                                )
-                                            })
-                                        },
-                                    )
-                                    .tooltip(self.tip("client.tab.close", None)),
-                                ),
+                            self.row_actions(
+                                &row_key,
+                                RowEnd {
+                                    gap: 8.,
+                                    reserve: false,
+                                },
+                                [small_icon_button(
+                                    SharedString::from(format!("side-tab-close-{window_id}")),
+                                    "x",
+                                    if active { theme.text } else { theme.text_muted },
+                                    theme,
+                                    {
+                                        let id = window_id.clone();
+                                        cx.listener(move |ws, _, _, cx| {
+                                            cx.stop_propagation();
+                                            ws.request_close(
+                                                close_guard::CloseTarget::Tab(id.clone()),
+                                                cx,
+                                            )
+                                        })
+                                    },
+                                )
+                                .tooltip(self.tip("client.tab.close", None))],
+                                frame,
+                                cx,
+                            ),
                         )
                     })
                     .on_mouse_down(MouseButton::Left, {

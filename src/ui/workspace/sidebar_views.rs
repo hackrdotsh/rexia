@@ -89,7 +89,7 @@ impl Workspace {
             elements.push(match view {
                 SidebarView::Workspaces => {
                     let filter = filtering.then(|| self.filter.query.trim());
-                    let workspaces = self.render_workspaces_view(filter, titled, theme, cx);
+                    let workspaces = self.render_workspaces_view(filter, titled, window, theme, cx);
                     divide(workspaces, divided, horizontal, theme).into_any_element()
                 }
                 SidebarView::Sessions => {

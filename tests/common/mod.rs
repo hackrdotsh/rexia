@@ -243,6 +243,15 @@ impl Harness {
         Self { cx, window, host }
     }
 
+    /// Let a sidebar row's buttons finish sliding in or out.
+    pub fn settle_row(&mut self) {
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(400);
+        while std::time::Instant::now() < until {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            self.pump();
+        }
+    }
+
     pub fn pump(&mut self) {
         let workspace = self.window;
         self.cx.update(|cx| {

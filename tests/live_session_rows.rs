@@ -166,6 +166,7 @@ fn session_rows_rename_move_reorder_and_close() {
     let c = row(&mut h, &ours[2]);
     let close = point(c.right() - px(20.), c.center().y);
     move_to(&mut h, close, false);
+    h.settle_row();
     down(&mut h, close, MouseButton::Left, 1);
     up(&mut h, close, MouseButton::Left);
     let title = h.wait_ui("the close question", |ws| ws.confirm_title());

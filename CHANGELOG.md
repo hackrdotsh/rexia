@@ -15,6 +15,8 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A status in the sidebar sits at the end of its row, and moves over as the row's buttons
+  slide in under the pointer. Names get the room the hidden buttons used to keep.
 - Go to Anything marks working programs with the same moving dots as the sidebar.
 - Settings fills the window, with an even margin around it.
 - Questions from scripts (`rex.ui`) look like Rexia's other lists, hint at what their field is

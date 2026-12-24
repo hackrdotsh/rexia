@@ -34,6 +34,7 @@ pub mod quick_look;
 pub mod remote;
 mod resize_glow;
 mod reveal;
+mod row_actions;
 mod script_prompt;
 mod segmented;
 pub mod server_status;
@@ -331,6 +332,8 @@ pub struct Workspace {
     sessions_scroll: gpui::ScrollHandle,
     /// The minimized windows' chips the pointer has been over, by layer.
     chip_hovers: HashMap<String, motion::HoverFade>,
+    /// The sidebar rows the pointer has been on, by what they're tracked as.
+    row_hovers: HashMap<String, motion::HoverFade>,
     /// The resizable edges the pointer has been on.
     grip_hovers: HashMap<resize_glow::Grip, resize_glow::GripHover>,
     /// A floating window's bounds on their way to the server.
@@ -599,6 +602,7 @@ impl Workspace {
             host_drag: None,
             sessions_scroll: gpui::ScrollHandle::new(),
             chip_hovers: HashMap::new(),
+            row_hovers: HashMap::new(),
             grip_hovers: HashMap::new(),
             pending_bounds: None,
             sidebar_scroll_target: None,
