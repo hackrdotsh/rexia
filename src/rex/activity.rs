@@ -66,6 +66,8 @@ pub struct StatusRecord {
     pub title: Option<String>,
     pub msg: Option<String>,
     pub updated_at: Option<String>,
+    /// The program reported idle right after working, which reads here as done.
+    pub inferred_done: bool,
 }
 
 impl StatusRecord {
@@ -89,7 +91,17 @@ impl StatusRecord {
             title: text("title"),
             msg: text("msg"),
             updated_at: text("updated_at"),
+            inferred_done: false,
         }
+    }
+
+    fn repeats(&self, other: &Self) -> bool {
+        self.state == other.state
+            && self.kind == other.kind
+            && self.progress == other.progress
+            && self.app == other.app
+            && self.title == other.title
+            && self.msg == other.msg
     }
 
     /// The word a tab shows for this record.
@@ -100,6 +112,62 @@ impl StatusRecord {
             (state, _) => state.name(),
         }
     }
+}
+
+/// The id of the record a program keeps for itself, rather than for one of its tasks.
+const ROOT: &str = "";
+
+/// Store a live report. Some programs, such as OpenCode, go from working straight to idle
+/// without ever reporting done, so that counts as finishing. Only the root record does:
+/// a task going idle doesn't mean its program is finished.
+pub fn apply_report(
+    records: &mut BTreeMap<String, StatusRecord>,
+    id: String,
+    mut record: StatusRecord,
+) {
+    if id == ROOT
+        && record.state == ProgramState::Idle
+        && let Some(previous) = records.get(ROOT)
+        && (previous.state == ProgramState::Working || previous.inferred_done)
+    {
+        record.state = ProgramState::Done;
+        record.inferred_done = true;
+        record.title = record.title.or_else(|| previous.title.clone());
+    }
+    records.insert(id, record);
+}
+
+/// Forget what was reported before a reconnect, except a finish only this client knows of.
+pub fn forget_reports(records: &mut BTreeMap<String, StatusRecord>) {
+    records.retain(|_, record| record.inferred_done);
+}
+
+/// Replace a block's records with a `program_status` reply, keeping an inferred finish while
+/// the server still holds the report it came from.
+pub fn reload_reports(records: &mut BTreeMap<String, StatusRecord>, reply: &Value) {
+    let finished = records.remove(ROOT).filter(|record| record.inferred_done);
+    *records = parse_status(reply);
+    if let (Some(finished), Some(root)) = (finished, records.get_mut(ROOT))
+        && root.state == ProgramState::Idle
+        && root.updated_at == finished.updated_at
+    {
+        *root = finished;
+    }
+}
+
+/// The records to list, by id. A program with one task may report it twice, for itself and
+/// for the task; the root record is left out when it only repeats another.
+pub fn listed(
+    records: &BTreeMap<String, StatusRecord>,
+) -> impl Iterator<Item = (&String, &StatusRecord)> {
+    let repeated = records.get(ROOT).is_some_and(|root| {
+        records
+            .iter()
+            .any(|(id, record)| id != ROOT && root.repeats(record))
+    });
+    records
+        .iter()
+        .filter(move |(id, _)| !(repeated && id.as_str() == ROOT))
 }
 
 /// The most urgent record of a block, which decides its tab indicator.
@@ -345,6 +413,93 @@ mod tests {
             parse_block_event(&json!({"creator_name": "other", "block_id": "b", "name": "bell"}))
                 .is_none()
         );
+    }
+
+    fn record(value: Value) -> StatusRecord {
+        StatusRecord::parse(&value)
+    }
+
+    #[test]
+    fn a_root_record_repeating_its_task_is_listed_once() {
+        let working = json!({"state": "working", "app": "opencode", "title": "Fix login"});
+        let mut records = BTreeMap::from([
+            (String::new(), record(working.clone())),
+            ("ses_1".to_owned(), record(working)),
+        ]);
+        let ids = |records: &BTreeMap<String, StatusRecord>| {
+            listed(records)
+                .map(|(id, _)| id.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&records), ["ses_1"]);
+
+        // A root record with something of its own to say stays.
+        records.insert(
+            String::new(),
+            record(json!({"state": "working", "app": "deploy", "msg": "Deploying"})),
+        );
+        assert_eq!(ids(&records), ["", "ses_1"]);
+        records.remove("ses_1");
+        assert_eq!(ids(&records), [""]);
+    }
+
+    #[test]
+    fn going_idle_after_working_is_done() {
+        let mut records = BTreeMap::new();
+        let mut report = |id: &str, value: Value| {
+            apply_report(&mut records, id.into(), record(value));
+            records[id].clone()
+        };
+        // Idle at the start is only idle.
+        assert_eq!(
+            report("", json!({"state": "idle"})).state,
+            ProgramState::Idle
+        );
+        report("", json!({"state": "working", "title": "Fix login"}));
+        let done = report("", json!({"state": "idle"}));
+        assert_eq!(done.state, ProgramState::Done);
+        assert_eq!(done.title.as_deref(), Some("Fix login"));
+        // Repeating idle doesn't take the finish back; working again does.
+        assert_eq!(
+            report("", json!({"state": "idle"})).state,
+            ProgramState::Done
+        );
+        assert_eq!(
+            report("", json!({"state": "working"})).state,
+            ProgramState::Working
+        );
+        // Neither a reported done, nor a task, turns idle into a finish.
+        report("", json!({"state": "done"}));
+        assert_eq!(
+            report("", json!({"state": "idle"})).state,
+            ProgramState::Idle
+        );
+        report("task", json!({"state": "working"}));
+        assert_eq!(
+            report("task", json!({"state": "idle"})).state,
+            ProgramState::Idle
+        );
+    }
+
+    #[test]
+    fn an_inferred_finish_survives_a_reconnect() {
+        let mut records = BTreeMap::new();
+        for value in [
+            json!({"state": "working", "updated_at": "1"}),
+            json!({"state": "idle", "updated_at": "2"}),
+        ] {
+            apply_report(&mut records, String::new(), record(value));
+        }
+        let reply = |at: &str| json!({"records": [{"state": "idle", "updated_at": at}]});
+        forget_reports(&mut records);
+        reload_reports(&mut records, &reply("2"));
+        assert_eq!(records[""].state, ProgramState::Done);
+        // The program has reported since.
+        forget_reports(&mut records);
+        reload_reports(&mut records, &reply("3"));
+        assert_eq!(records[""].state, ProgramState::Idle);
+        forget_reports(&mut records);
+        assert!(records.is_empty());
     }
 
     #[test]

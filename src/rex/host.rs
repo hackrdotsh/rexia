@@ -183,7 +183,7 @@ impl HostModel {
         state.session_id = session.into();
         match event {
             BlockEvent::StatusChanged { id, record } => {
-                state.records.insert(id, record);
+                activity::apply_report(&mut state.records, id, record);
             }
             BlockEvent::StatusRemoved { ids } => {
                 for id in ids {
@@ -1121,7 +1121,7 @@ impl Host {
             m.selected = selected.clone();
             // Activity is re-read from scratch: reports made while away were missed.
             for block in m.blocks.values_mut() {
-                block.records.clear();
+                activity::forget_reports(&mut block.records);
             }
             m.epoch += 1;
         });
@@ -1944,7 +1944,7 @@ impl Host {
                 let state = m.blocks.entry(block.clone()).or_default();
                 state.session_id = session.clone();
                 if let Ok(reply) = status {
-                    state.records = activity::parse_status(&reply);
+                    activity::reload_reports(&mut state.records, &reply);
                 }
                 if let Ok(reply) = title {
                     let text = reply["title"].as_str().unwrap_or_default();

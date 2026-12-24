@@ -7,7 +7,7 @@ use super::{
 use crate::{
     notify::{Note, Notifier, Urgency},
     rex::{
-        activity::{ProgramState, StatusRecord},
+        activity::{self, ProgramState, StatusRecord},
         host::{BlockState, HostModel},
         view::Window as ViewWindow,
     },
@@ -356,7 +356,7 @@ impl Workspace {
                     },
                     |pane| titles::pane_title(pane, Some(state)),
                 );
-                for (process, record) in &state.records {
+                for (process, record) in activity::listed(&state.records) {
                     let mark = self.record_mark(host, block, record);
                     // Idle programs, and finished ones already seen, have no mark.
                     if mark.is_none() {

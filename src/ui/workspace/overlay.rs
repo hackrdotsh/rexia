@@ -560,7 +560,7 @@ fn quick_switcher_items(ws: &Workspace) -> Vec<Item> {
                 session: state.session_id.clone(),
                 block: block.clone(),
             };
-            for record in state.records.values() {
+            for (_, record) in crate::rex::activity::listed(&state.records) {
                 processes.push((
                     record.state,
                     Item {

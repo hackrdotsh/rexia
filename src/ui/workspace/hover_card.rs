@@ -2,7 +2,10 @@
 //! and directory. A pane in the card is a button that goes to it. Cards follow the panes live while they're open.
 use super::{Workspace, state_color};
 use crate::{
-    rex::{activity::ProgramState, host::HostModel},
+    rex::{
+        activity::{self, ProgramState},
+        host::HostModel,
+    },
     ui::{icons::icon, theme::Theme, titles},
 };
 use gpui::{
@@ -85,7 +88,8 @@ fn panes_of(tab: &str, model: &HostModel, local: bool) -> (String, Vec<PaneInfo>
             let state = model.blocks.get(&id);
             let reports: Vec<Report> = state
                 .map(|s| {
-                    let mut records: Vec<_> = s.records.values().collect();
+                    let mut records: Vec<_> =
+                        activity::listed(&s.records).map(|(_, r)| r).collect();
                     records.sort_by_key(|r| std::cmp::Reverse(r.state));
                     records
                         .into_iter()

@@ -271,3 +271,95 @@ fn background_attention_notifies_badges_and_clicks_through() {
 
     drop(sessions);
 }
+
+/// OpenCode reports its only session twice, then goes idle without saying it's done.
+#[test]
+fn a_program_reporting_like_opencode_shows_once_and_finishes() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let Some(desktop) = Desktop::start() else {
+        eprintln!("skipped: no dbus-daemon");
+        return;
+    };
+    let control = common::connect(&address);
+    let sessions = Sessions::create(&control, "rexia-opencode");
+    let session = sessions.ids[0].clone();
+    let mut h = Harness::open(&address, &session, 1280., 800.);
+    h.attach_desktop(&desktop.address);
+    h.activate();
+    h.wait("a prompt", |m| {
+        (!focused_text(m).trim().is_empty()).then_some(())
+    });
+    h.call_from(
+        &control,
+        "session.new_window",
+        json!({"session_id": session, "window_label": "agent",
+            "layout": rexia::rex::host::shell_layout(), "focus": false}),
+    )
+    .unwrap();
+    let agent = h.wait("the background tab's shell", |m| {
+        let view = m.view()?;
+        let window = view.windows.iter().find(|w| w.label == "agent")?;
+        let block = window.blocks().next()?.block_id.clone()?;
+        m.blocks.get(&block)?.process.name.as_ref()?;
+        Some(block)
+    });
+    h.run("client.sidebar.activity.toggle", json!({}));
+
+    let directory = tempfile::tempdir().unwrap();
+    let finish = directory.path().join("finish");
+    let script = directory.path().join("agent.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "printf '\\033]7501;state=working:app=opencode:title=Rml4IGxvZ2lu\\033\\\\'\n\
+             printf '\\033]7501;state=working:id=ses_1:app=opencode:title=Rml4IGxvZ2lu\\033\\\\'\n\
+             while [ ! -e {} ]; do sleep 0.1; done\n\
+             printf '\\033]7501;state=clear:id=ses_1\\033\\\\'\n\
+             printf '\\033]7501;state=idle:app=opencode\\033\\\\'\n\
+             sleep 120\n",
+            finish.display()
+        ),
+    )
+    .unwrap();
+    paste_and_run(
+        &mut h,
+        &session,
+        &agent,
+        &format!("sh {}", script.display()),
+    );
+    h.wait("both reports", |m| {
+        (m.blocks.get(&agent)?.records.len() == 2).then_some(())
+    });
+    let (own, task) = (
+        format!("activity:0:{agent}:"),
+        format!("activity:0:{agent}:ses_1"),
+    );
+    h.wait_ui("one row", |ws| {
+        ws.element_bounds(&task)?;
+        ws.element_bounds(&own).is_none().then_some(())
+    });
+    h.screenshot("activity-opencode-working");
+
+    std::fs::write(&finish, "").unwrap();
+    let note = desktop.wait_shown(
+        "the finished notification",
+        || h.pump(),
+        |s| s.summary == "opencode: Done",
+    );
+    assert!(note.body.contains("Fix login"), "body: {}", note.body);
+    h.wait_ui("its row under Done", |ws| {
+        ws.element_bounds("activity-group:Done")?;
+        ws.element_bounds(&own)
+    });
+    assert_eq!(h.workspace(|ws| ws.tab_marks()), vec![None, Some("Done")]);
+    h.screenshot("activity-opencode-done");
+
+    // Looking at the tab clears it.
+    desktop.click(note.id);
+    h.wait_ui("no mark once seen", |ws| {
+        ws.tab_marks().iter().all(Option::is_none).then_some(())
+    });
+    drop(sessions);
+}

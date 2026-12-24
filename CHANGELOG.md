@@ -7,6 +7,13 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Activity, View Activity and hover cards list a program once when it reports the same thing
+  for itself and for its only task, as OpenCode does.
+- A program that goes idle after working, without reporting done, now counts as finished: it
+  gets the Done mark, notification and sound, as in Rex. OpenCode does this by default.
+
 ## [0.12.0] - 2026-12-22
 
 ### Added
