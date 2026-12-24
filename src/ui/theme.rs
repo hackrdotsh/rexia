@@ -161,6 +161,15 @@ impl Theme {
         px(RADIUS_LARGE * self.radius_scale)
     }
 
+    /// How far from the top or bottom of a panel with large corners its scrolling content has
+    /// to stop, when that content is `inset` from the sides. Panels clip to a rectangle, so
+    /// anything nearer would show past the corners.
+    pub fn corner_clearance(&self, inset: Pixels) -> Pixels {
+        let radius = f32::from(self.radius_large());
+        let across = (radius - f32::from(inset)).max(0.);
+        px(radius - (radius * radius - across * across).sqrt())
+    }
+
     /// A hover or pressed tint over a surface, readable on both dark and light themes.
     pub fn overlay(&self, strength: f32) -> Hsla {
         let mut tint = self.text;
@@ -216,6 +225,26 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(rounded.radius(), px(12.));
+    }
+
+    #[test]
+    fn scrolling_content_stops_inside_large_corners() {
+        let clearance = |scale: f32, inset: f32| {
+            let theme = Theme::from_noctalia(&NoctaliaTheme {
+                shell: ShellStyle {
+                    corner_radius_scale: scale,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            (theme.radius_large(), theme.corner_clearance(px(inset)))
+        };
+        assert_eq!(clearance(0., 6.).1, px(0.));
+        assert_eq!(clearance(1., 22.).1, px(0.));
+        // The content's corner lands on the curve.
+        let (radius, clear) = clearance(2., 6.);
+        let (radius, clear) = (f32::from(radius), f32::from(clear));
+        assert!(((radius - 6.).hypot(radius - clear) - radius).abs() < 0.01);
     }
 
     #[test]

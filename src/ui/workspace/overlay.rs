@@ -2077,7 +2077,7 @@ impl Workspace {
                     .flex_col()
                     .gap(px(1.))
                     .px(px(6.))
-                    .pb(px(6.))
+                    .mb(theme.corner_clearance(px(6.)).max(px(6.)))
                     .max_h((window.viewport_size().height - px(144.)).clamp(px(40.), px(440.)))
                     .overflow_y_scroll()
                     .track_scroll(&list.scroll)

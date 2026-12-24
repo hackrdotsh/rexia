@@ -3010,7 +3010,7 @@ impl Workspace {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .h_full()
+                    .my(theme.corner_clearance(px(22.)))
                     .px(px(22.))
                     .pt(px(14.))
                     .pb(px(22.))

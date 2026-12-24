@@ -3,6 +3,10 @@
 mod common;
 
 use common::{Harness, Sessions, focused_text};
+use gpui::{
+    Modifiers, MouseMoveEvent, PlatformInput, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase,
+    point, px,
+};
 use rexia::ui::workspace::ListKind;
 use serde_json::{Value, json};
 
@@ -32,8 +36,22 @@ fn palettes_switchers_dialogs_and_find() {
         (m.view()?.active_window()?.panes().len() == 2).then_some(())
     });
     assert_eq!(h.workspace(|ws| ws.list_kind()), None);
-    // The same key that opened the palette closes it.
+    // The same key that opened the palette closes it. Scrolled partway, its last row stops
+    // short of the rounded corners.
     h.press("ctrl-shift-p");
+    h.input(PlatformInput::Scroll(ScrollEvent {
+        position: point(px(640.), px(300.)),
+        delta: ScrollDelta::Pixels(point(px(0.), px(-15.))),
+        modifiers: Modifiers::default(),
+        touch_phase: TouchPhase::Moved,
+        source: ScrollSource::Pointer,
+    }));
+    h.input(PlatformInput::MouseMove(MouseMoveEvent {
+        position: point(px(640.), px(552.)),
+        pressed_button: None,
+        modifiers: Modifiers::default(),
+    }));
+    h.screenshot("palette-scrolled");
     h.press("ctrl-shift-p");
     assert_eq!(h.workspace(|ws| ws.list_kind()), None);
     println!("palette: Enter split the pane; ctrl+shift+p toggles it");
