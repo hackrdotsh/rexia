@@ -15,6 +15,8 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The command palette, switchers, dialogs and script questions share the sidebar's color,
   opacity and blur.
 - Compact panes are square where they meet each other, the sidebar or the tabs.
+- The islands in pane headers have their own color and a slight shadow, so they stand out
+  from the pane on themes whose surfaces are close to the background.
 - Dragging a divider no longer snaps it to the middle of its split, so panes can be sized
   finely around it. Double-click a divider to even out its panes.
 

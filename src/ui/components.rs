@@ -125,6 +125,26 @@ const SHADOW_DROP: f32 = 12.;
 /// only outside, so what's translucent isn't darkened. `strength` is how dark it is where
 /// it's darkest, less so in a light theme. Paint it before the element's surface.
 pub fn soft_shadow(radius: Pixels, strength: f32, theme: &Theme) -> impl IntoElement + use<> {
+    shadow(radius, SHADOW_DROP, SHADOW_REACH, strength, theme)
+}
+
+/// A shadow like [`soft_shadow`]'s that's gone `reach` away, for something small.
+pub fn close_shadow(
+    radius: Pixels,
+    reach: f32,
+    strength: f32,
+    theme: &Theme,
+) -> impl IntoElement + use<> {
+    shadow(radius, reach / 6., reach, strength, theme)
+}
+
+fn shadow(
+    radius: Pixels,
+    drop: f32,
+    reach: f32,
+    strength: f32,
+    theme: &Theme,
+) -> impl IntoElement + use<> {
     let shade = gpui::black().opacity(if theme.dark {
         strength
     } else {
@@ -136,8 +156,8 @@ pub fn soft_shadow(radius: Pixels, strength: f32, theme: &Theme) -> impl IntoEle
             window.paint_quad(gpui_wgpu::outer_shadow(
                 bounds,
                 radius,
-                px(SHADOW_DROP),
-                px(SHADOW_REACH),
+                px(drop),
+                px(reach),
                 shade,
             ));
         },

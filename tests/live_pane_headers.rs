@@ -97,7 +97,8 @@ fn a_header_on_hover_floats_over_the_top_of_its_pane() {
         "it blurs the pane"
     );
     let mut below = title;
-    below.origin.y = title.bottom() + px(4.);
+    // Past its shadow.
+    below.origin.y = title.bottom() + px(18.);
     below.size.height = px(500.);
     assert_eq!(
         differing(&blurred, &without, below),
@@ -150,5 +151,72 @@ fn a_header_on_hover_floats_over_the_top_of_its_pane() {
     );
     println!("both blurred: {header} pixels in the header, {panel} in the sidebar");
     assert!(header > 100 && panel > 100);
+    drop(sessions);
+}
+
+/// Even on a theme whose surfaces are nearly its background.
+#[test]
+fn islands_stand_out_from_their_pane() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let control = common::connect(&address);
+    let sessions = Sessions::create(&control, "rexia-header-islands");
+    let mut noctalia = rexia::noctalia::load();
+    let palette = &mut noctalia.palette;
+    palette.dark = true;
+    palette.surface = 0x54271f;
+    palette.surface_container_low = 0x572a22;
+    palette.surface_container = 0x5c2f27;
+    palette.surface_container_high = 0x61342c;
+    palette.surface_container_highest = 0x683a32;
+    palette.on_surface = 0xfbe9e4;
+    palette.on_surface_variant = 0xd9b8b0;
+    let mut theme = rexia::ui::theme::Theme::from_noctalia(&noctalia);
+    theme.terminal.background = 0x54271f;
+    for (headers, name) in [
+        (PaneHeaders::Hover, "islands-hover"),
+        (PaneHeaders::Always, "islands-docked"),
+    ] {
+        let mut settings = common::test_settings(&address);
+        settings.interface.pane_headers = headers;
+        settings.interface.sidebar_opacity = 0.75;
+        let state = common::test_state(&sessions.ids[0]);
+        let mut h = Harness::open_with(settings, state, WIDTH, HEIGHT);
+        let themed = theme.clone();
+        h.cx.update(|cx| {
+            cx.set_global(themed);
+            cx.refresh_windows();
+        });
+        let block = h.wait("a prompt", |m| {
+            (!focused_text(m).trim().is_empty())
+                .then(|| m.view()?.active_window()?.focused_block_id.clone())
+                .flatten()
+        });
+        h.host
+            .send(rexia::rex::host::HostCommand::TerminalTheme(Some(
+                theme.terminal_theme(),
+            )));
+        let area = h.workspace(|ws| ws.pane_area());
+        pointer(
+            &mut h,
+            f32::from(area.center().x),
+            f32::from(area.top()) + 10.,
+        );
+        frames(&mut h, 400);
+        let island = h
+            .workspace(|ws| ws.element_bounds(&format!("header:{block}")))
+            .unwrap();
+        let image = image::open(h.screenshot(name)).unwrap().to_rgba8();
+        let at = |x: gpui::Pixels, y: gpui::Pixels| {
+            *image.get_pixel((f32::from(x) * 2.) as u32, (f32::from(y) * 2.) as u32)
+        };
+        // Inside its top edge, above the title, and well past its shadow.
+        let on = at(island.center().x, island.top() + px(3.));
+        let beside = at(island.right() + px(60.), island.top() + px(3.));
+        let contrast = (0..3).map(|c| on[c].abs_diff(beside[c])).max().unwrap();
+        println!("{name}: {on:?} on {beside:?}, {contrast} apart");
+        assert!(contrast >= 18, "{name}: {contrast}");
+    }
     drop(sessions);
 }

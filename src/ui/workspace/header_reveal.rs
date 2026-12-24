@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     settings::{PaneHeaders, SidebarEdge},
-    ui::theme::Theme,
+    ui::{components::close_shadow, theme::Theme},
 };
 use gpui::{
     AnyElement, Bounds, Context, Corners, DispatchPhase, Div, Hitbox, HitboxBehavior, Hsla,
@@ -26,6 +26,10 @@ const REVEAL_FOR: Duration = Duration::from_secs(4);
 pub(super) const HEADER_HEIGHT: f32 = 36.;
 /// How far past a header the pointer can stray before it goes.
 const SLACK: f32 = 12.;
+/// How far an island's shadow reaches over a terminal, and in a docked header, where it has to
+/// fade out before the terminal begins.
+const ISLAND_SHADOW: f32 = 14.;
+const DOCKED_ISLAND_SHADOW: f32 = 6.;
 /// How near one of a header's islands the pointer is after it, rather than the window edge
 /// beside it, or the one above, which has no other way in from there.
 const BESIDE_ISLAND: f32 = 16.;
@@ -290,8 +294,9 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// One of a header's islands. In a docked header it's a `tint` on the pane; over a
-    /// terminal, given the frame's `spots`, it has the floating sidebar's surface and blur.
+    /// One of a header's islands, a shade off the pane it's on and casting a slight shadow.
+    /// In a docked header it's a `tint` on the pane; over a terminal, given the frame's
+    /// `spots`, it's as see-through and blurred as the floating sidebar.
     pub(super) fn header_island(
         &self,
         block: &str,
@@ -302,7 +307,9 @@ impl Workspace {
     ) -> Div {
         let island = div().relative().flex().items_center().rounded(radius);
         let Some(spots) = spots else {
-            return island.bg(tint);
+            return island
+                .child(close_shadow(radius, DOCKED_ISLAND_SHADOW, 0.35, theme))
+                .bg(tint);
         };
         island
             // The terminal under it still scrolls.
@@ -311,12 +318,12 @@ impl Workspace {
                 self.settings.interface.sidebar_opacity(),
                 Corners::all(radius),
             ))
+            .child(close_shadow(radius, ISLAND_SHADOW, 0.45, theme))
             .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .rounded(radius)
-                    .bg(self.sidebar_surface(theme)),
+                div().absolute().inset_0().rounded(radius).bg(theme
+                    .surface_high
+                    .blend(theme.overlay(0.1))
+                    .opacity(self.settings.interface.sidebar_opacity())),
             )
             .child(spots.header(block))
     }

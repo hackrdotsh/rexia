@@ -2119,7 +2119,7 @@ impl Workspace {
                 block_id,
                 spots.as_ref(),
                 island_radius,
-                ink.opacity(0.07),
+                ink.opacity(0.14),
                 theme,
             )
             .h(px(ISLAND_HEIGHT))
