@@ -1804,25 +1804,25 @@ impl Host {
                     }
                 }
             }
-            let mut visible: HashSet<String> = if self.visible {
-                m.view()
-                    .and_then(View::active_window)
-                    .map(|w| {
-                        w.panes()
-                            .into_iter()
-                            .map(|p| p.block_id)
-                            .filter(|id| known.contains_key(id))
-                            .collect()
-                    })
-                    .unwrap_or_default()
-            } else {
-                HashSet::new()
-            };
+            let active: HashSet<String> = m
+                .view()
+                .and_then(View::active_window)
+                .map(|w| {
+                    w.panes()
+                        .into_iter()
+                        .map(|p| p.block_id)
+                        .filter(|id| known.contains_key(id))
+                        .collect()
+                })
+                .unwrap_or_default();
+            // Another host's tab streams too, for switching to that host to show it at once.
+            let mut warm = active.clone();
+            let mut visible = if self.visible { active } else { HashSet::new() };
             let watched = self.watched.iter();
             visible.extend(watched.filter(|id| known.contains_key(*id)).cloned());
+            warm.extend(visible.iter().cloned());
             // Pre-warm a few neighboring tabs, without opening an unbounded number
             // of data connections in a session with many tabs.
-            let mut warm = visible.clone();
             if self.visible
                 && let Some(view) = m.view()
             {

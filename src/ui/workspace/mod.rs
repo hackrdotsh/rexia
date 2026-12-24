@@ -1064,7 +1064,22 @@ impl Workspace {
         self.pending.clear();
         self.hosts[host].handle.send(HostCommand::Visible(true));
         self.refresh_keymap();
+        self.sync_before_drawing(cx);
         cx.notify();
+    }
+
+    /// Sync with the host now on screen before the next draw. Its own wake can come later,
+    /// or not at all when nothing on it changed, and until then its tab has no panes.
+    fn sync_before_drawing(&self, cx: &mut Context<Self>) {
+        let Some(window) = self
+            .window_handle
+            .and_then(|window| window.downcast::<Self>())
+        else {
+            return;
+        };
+        cx.defer(move |cx| {
+            let _ = window.update(cx, |ws, window, cx| ws.sync(window, cx));
+        });
     }
 
     pub fn select_session(&mut self, host: usize, session: String, cx: &mut Context<Self>) {

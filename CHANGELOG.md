@@ -18,6 +18,8 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Switching hosts shows the other host's tab at once, instead of flashing “Connecting tab…”
+  when it was already connected.
 - Compact panes at the window's corners follow the corners the compositor gives the window
   (umbriel, niri and Hyprland), instead of leaving uneven gaps.
 - Settings' left corners are rounded like its right ones.

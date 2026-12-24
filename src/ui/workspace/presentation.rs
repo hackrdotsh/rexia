@@ -55,6 +55,11 @@ impl Workspace {
         loading
     }
 
+    /// Whether the loading card is up, for tests.
+    pub fn waiting_for_tab(&self) -> bool {
+        self.apply_presented_tab(&mut self.model())
+    }
+
     /// Keep the last drawn tab until its replacement can be painted alongside its tab
     /// selection. The actual active tab has already changed on Rex so its streams can attach.
     pub(super) fn sync_presented_tab(

@@ -411,6 +411,7 @@ impl Workspace {
         if self.workspace_open() {
             self.close_workspace_view();
             self.save_state();
+            self.sync_before_drawing(cx);
             cx.notify();
         }
     }
