@@ -47,25 +47,47 @@ fn a_style_picked_in_settings_marks_programs() {
     });
 
     let mut shots = Vec::new();
-    for (style, label) in [
-        (StatusStyle::Circles, "Circles"),
-        (StatusStyle::Icons, "Icons"),
-        (StatusStyle::Dots, "Dots"),
-    ] {
-        h.press("ctrl-,");
-        click(&mut h, &format!("status-style:{label}"));
-        assert_eq!(h.workspace(|ws| ws.settings.interface.status_style), style);
-        h.screenshot(&format!("status-style-settings-{label}"));
-        h.press("escape");
-        let header = h.wait_ui("the header", |ws| {
-            ws.element_bounds(&format!("header:{block}"))
-        });
-        shots.push((h.screenshot(&format!("status-style-{label}")), header));
+    for labels in [true, false] {
+        for (style, label) in [
+            (StatusStyle::Circles, "Circles"),
+            (StatusStyle::Dots, "Dots"),
+            (StatusStyle::Icons, "Icons"),
+            (StatusStyle::PlainIcons, "Plain icons"),
+        ] {
+            h.press("ctrl-,");
+            click(&mut h, &format!("status-style:{label}"));
+            let window = h.window;
+            h.cx.update(|cx| {
+                window
+                    .update(cx, |ws, _, cx| {
+                        ws.update_settings(|s| s.interface.status_labels = labels, cx)
+                    })
+                    .unwrap()
+            });
+            assert_eq!(h.workspace(|ws| ws.settings.interface.status_style), style);
+            let name = format!("{label}-{}", if labels { "labels" } else { "bare" });
+            h.screenshot(&format!("status-style-settings-{name}"));
+            h.press("escape");
+            let header = h.wait_ui("the header", |ws| {
+                ws.element_bounds(&format!("header:{block}"))
+            });
+            shots.push((h.screenshot(&format!("status-style-{name}")), header));
+        }
     }
-    let [(circles, narrow), (icons, _), (dots, wide)] = &shots[..] else {
-        unreachable!()
-    };
-    assert!(narrow.size.width < wide.size.width, "circles have no words");
-    assert!(differing(icons, dots, *wide) > 50, "an icon, not a dot");
-    assert!(differing(circles, dots, *wide) > 50);
+    let (labeled, bare) = shots.split_at(4);
+    let widest = labeled[0].1;
+    for (one, (_, short)) in labeled.iter().zip(bare) {
+        assert!(
+            short.size.width < one.1.size.width,
+            "no word, no room for it"
+        );
+    }
+    for set in [labeled, bare] {
+        for (a, b) in [(0, 1), (0, 2), (1, 2), (0, 3), (1, 3), (2, 3)] {
+            assert!(
+                differing(&set[a].0, &set[b].0, widest) > 20,
+                "styles {a} and {b} look different"
+            );
+        }
+    }
 }

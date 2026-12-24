@@ -46,6 +46,8 @@ struct Drawn {
 #[derive(Clone)]
 pub struct StatusMotion {
     pub style: StatusStyle,
+    /// Statuses beside text have their words.
+    pub labels: bool,
     elapsed: Option<Duration>,
     active: bool,
     drawn: Rc<Cell<Drawn>>,
@@ -55,6 +57,7 @@ impl StatusMotion {
     pub fn still() -> Self {
         Self {
             style: StatusStyle::default(),
+            labels: true,
             elapsed: None,
             active: true,
             drawn: Rc::default(),
@@ -268,6 +271,7 @@ impl Workspace {
         };
         StatusMotion {
             style: interface.status_style,
+            labels: interface.status_labels,
             elapsed: moving.then(|| region.rendered.get()),
             active: self.window_active,
             drawn: region.drawn.clone(),
@@ -356,6 +360,7 @@ mod tests {
     fn working_dots_light_in_turn_then_rest() {
         let motion = |at| StatusMotion {
             style: StatusStyle::default(),
+            labels: true,
             elapsed: Some(ms(at)),
             active: true,
             drawn: Rc::default(),
@@ -402,6 +407,7 @@ mod tests {
         let turn = |at, active| {
             let motion = StatusMotion {
                 style: StatusStyle::default(),
+                labels: true,
                 elapsed: Some(ms(at)),
                 active,
                 drawn: Rc::default(),

@@ -153,6 +153,7 @@ const NAMES: &[(&str, &str, &str)] = &[
         "Use color for tab icons",
     ),
     ("interface.status_style", "status-style", "Program status"),
+    ("interface.status_labels", "status-labels", "Status labels"),
     (
         "interface.shell_icon_theme",
         "shell-icon-theme",
@@ -599,7 +600,7 @@ pub fn choices(path: &str) -> Vec<Value> {
         "interface.sidebar_text_size" => &["small", "medium", "large"],
         "interface.sidebar_gesture" => &["swipe", "alt_swipe", "off"],
         "interface.tab_icon_color" => &["always", "active_panes", "active_tabs", "never"],
-        "interface.status_style" => &["circles", "dots", "icons"],
+        "interface.status_style" => &["circles", "dots", "icons", "plain_icons"],
         "interface.shell_icon_theme" => &["default", "theme", "accent"],
         "interface.pane_style" => &["comfortable", "compact"],
         "interface.minimized_corner" => &["top_left", "top_right", "bottom_left", "bottom_right"],

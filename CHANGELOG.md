@@ -10,8 +10,9 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Choose how programs show their status, in Settings › Interface › Program status: Circles,
-  the rings from tab icons everywhere and without words; Dots, as before; or Icons, a question
-  mark, check, exclamation mark, lock or key in the status's color.
+  the rings from tab icons everywhere; Dots, as before; Icons, a question mark, check,
+  exclamation mark, lock or key on a disc in the status's color; or Plain icons, the same
+  without the disc. Status labels turns their words off, leaving them in a tooltip.
 
 ### Changed
 

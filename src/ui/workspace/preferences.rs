@@ -997,7 +997,7 @@ impl Workspace {
                 .id(SharedString::from(format!("{ID}-{label}")))
                 .relative()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(150.))
                 .flex()
                 .flex_col()
                 .p(px(10.))
@@ -1047,12 +1047,14 @@ impl Workspace {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap(px(8.))
                     .px(px(12.))
                     .pb(px(12.))
                     .child(card(StatusStyle::Circles, "Circles"))
                     .child(card(StatusStyle::Dots, "Dots"))
-                    .child(card(StatusStyle::Icons, "Icons")),
+                    .child(card(StatusStyle::Icons, "Icons"))
+                    .child(card(StatusStyle::PlainIcons, "Plain icons")),
             )
             .into_any_element()
     }
@@ -1530,7 +1532,22 @@ impl Workspace {
                 ],
                 theme,
             ),
-            settings_group(None, vec![self.status_style_row(theme, cx)], theme),
+            settings_group(
+                None,
+                vec![
+                    self.status_style_row(theme, cx),
+                    self.toggle_row(
+                        "status-labels",
+                        "Status labels",
+                        "",
+                        |s| s.interface.status_labels,
+                        |s, v| s.interface.status_labels = v,
+                        theme,
+                        cx,
+                    ),
+                ],
+                theme,
+            ),
             settings_group(
                 Some("Sidebar"),
                 {

@@ -19,10 +19,13 @@ pub type Mark = (ProgramState, &'static str);
 const INLINE_SIZE: f32 = 14.;
 const INLINE_DONUT: f32 = 11.;
 const INLINE_CIRCLE: f32 = 9.;
+const INLINE_DOT: f32 = 7.;
 /// Across a mark on an icon's corner, without the ring that sets it off from the icon.
 const CORNER_DONUT: f32 = 8.;
 const CORNER_DOT: f32 = 5.;
 const CORNER_ICON: f32 = 10.;
+/// Larger, as it has no disc to fill out its shape.
+const CORNER_PLAIN_ICON: f32 = 12.;
 const RING: f32 = 1.5;
 
 /// The glyph on a status's icon; none for one that isn't drawn as an icon.
@@ -67,6 +70,25 @@ fn dots(size: f32, gap: f32, tint: Hsla, motion: &StatusMotion) -> Div {
         .children(dots)
 }
 
+/// `name` in a square `size` across: cut into a disc of `tint` in `ink`, or by itself in
+/// `tint` when `style` has no disc. None for a style without icons.
+fn glyph_mark(
+    name: &'static str,
+    style: StatusStyle,
+    size: f32,
+    tint: Hsla,
+    ink: Hsla,
+) -> Option<Div> {
+    match style {
+        StatusStyle::Icons => Some(disc(name, size, tint, ink)),
+        StatusStyle::PlainIcons => {
+            let glyph = icon(name).size(px(size)).text_color(tint);
+            Some(div().flex_none().size(px(size)).child(glyph))
+        }
+        StatusStyle::Circles | StatusStyle::Dots => None,
+    }
+}
+
 /// `name` cut into a disc of `tint`, in `ink`.
 fn disc(name: &'static str, size: f32, tint: Hsla, ink: Hsla) -> Div {
     div()
@@ -80,7 +102,7 @@ fn disc(name: &'static str, size: f32, tint: Hsla, ink: Hsla) -> Div {
         .child(icon(name).size(px(size * 0.76)).text_color(ink))
 }
 
-/// A mark beside text. On a row filled with a color of its own, `on` is that fill and the
+/// A mark beside text, with its word if Labels is on. On a row filled with a color of its own, `on` is that fill and the
 /// color to draw in over it.
 pub(super) fn beside_text(
     mark: Mark,
@@ -91,56 +113,55 @@ pub(super) fn beside_text(
     let (state, word) = mark;
     let (ink, tint) = on.unwrap_or((theme.background, state_color(state, theme)));
     let hop = waits(state).then(|| motion.hop()).flatten();
-    let centered = || {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .size(px(INLINE_SIZE))
+    let sign = match (motion.style, state) {
+        (StatusStyle::Circles, ProgramState::Working) => {
+            donut(INLINE_DONUT, tint, motion).into_any_element()
+        }
+        (_, ProgramState::Working) => {
+            let tint = on.map_or(theme.text, |(_, tint)| tint);
+            dots(4., 2.5, tint, motion).px(px(2.)).into_any_element()
+        }
+        (StatusStyle::Circles, _) => dot(tint, INLINE_CIRCLE).into_any_element(),
+        (style, _) => glyph(mark)
+            .and_then(|name| glyph_mark(name, style, INLINE_SIZE, tint, ink))
+            .unwrap_or_else(|| dot(tint, INLINE_DOT))
+            .into_any_element(),
     };
-    if motion.style == StatusStyle::Circles {
-        return centered()
-            .id(SharedString::from(format!("status-{word}")))
-            .relative()
-            .when_some(hop, |d, hop| d.top(px(-hop)))
-            .map(|d| match state {
-                ProgramState::Working => d.child(donut(INLINE_DONUT, tint, motion)),
-                _ => d.child(dot(tint, INLINE_CIRCLE)),
-            })
-            // Nothing else says what a circle means.
-            .tooltip(tooltip(word, None))
-            .into_any_element();
-    }
-    if state == ProgramState::Working {
-        let tint = on.map_or(theme.text, |(_, tint)| tint);
-        return dots(4., 2.5, tint, motion).px(px(2.)).into_any_element();
-    }
-    let sign = glyph(mark).filter(|_| motion.style == StatusStyle::Icons);
-    div()
+    // Its motion says a program is working.
+    let labeled = motion.labels && !matches!(state, ProgramState::Working | ProgramState::Idle);
+    let holder = div()
         .relative()
         .flex()
         .flex_none()
         .items_center()
-        .gap(px(4.))
         .when_some(hop, |d, hop| d.top(px(-hop)))
-        .child(match sign {
-            Some(sign) => disc(sign, INLINE_SIZE, tint, ink),
-            None => dot(tint, 7.),
-        })
-        .when(state != ProgramState::Idle, |d| {
-            d.child(div().text_size(px(11.)).text_color(tint).child(word))
-        })
+        .child(sign);
+    if labeled {
+        return holder
+            // A glyph without a disc has space of its own around it.
+            .gap(px(match motion.style {
+                StatusStyle::PlainIcons => 2.,
+                _ => 4.,
+            }))
+            .child(div().text_size(px(11.)).text_color(tint).child(word))
+            .into_any_element();
+    }
+    holder
+        .id(SharedString::from(format!("status-{word}")))
+        .justify_center()
+        .min_w(px(INLINE_SIZE))
+        .h(px(INLINE_SIZE))
+        // Nothing else says what the mark means.
+        .tooltip(tooltip(word, None))
         .into_any_element()
 }
 
 /// The sign before a status that's spelled out in a line of its own.
 pub(super) fn sign(mark: Mark, style: StatusStyle, theme: &Theme) -> Div {
     let tint = state_color(mark.0, theme);
-    match glyph(mark).filter(|_| style == StatusStyle::Icons) {
-        Some(sign) => disc(sign, 12., tint, theme.background),
-        None => dot(tint, 6.),
-    }
+    glyph(mark)
+        .and_then(|name| glyph_mark(name, style, 12., tint, theme.background))
+        .unwrap_or_else(|| dot(tint, 6.))
 }
 
 /// Marks an icon `size` wide with a program's status on its corner, with a hop now and then
@@ -175,15 +196,21 @@ pub fn on_corner(
     };
     let around = |edge: f32| place(edge + 2. * RING, edge + 2. * RING);
     let hop = waits(state).then(|| motion.hop()).flatten();
-    let drawn = match (state, glyph(mark)) {
-        (ProgramState::Working, _) if motion.style == StatusStyle::Icons => {
+    let drawn = match (state, motion.style) {
+        (ProgramState::Working, StatusStyle::Icons | StatusStyle::PlainIcons) => {
             place(16., 8.).child(dots(3.5, 1., tint, motion))
         }
         (ProgramState::Working, _) => around(CORNER_DONUT).child(donut(CORNER_DONUT, tint, motion)),
-        (_, Some(sign)) if motion.style == StatusStyle::Icons => {
-            around(CORNER_ICON).child(disc(sign, CORNER_ICON, tint, ring))
+        (_, style) => {
+            let size = match style {
+                StatusStyle::PlainIcons => CORNER_PLAIN_ICON,
+                _ => CORNER_ICON,
+            };
+            match glyph(mark).and_then(|name| glyph_mark(name, style, size, tint, ring)) {
+                Some(sign) => around(CORNER_ICON).child(sign),
+                None => around(CORNER_DOT).child(dot(tint, CORNER_DOT)),
+            }
         }
-        _ => around(CORNER_DOT).child(dot(tint, CORNER_DOT)),
     };
     holder
         .child(drawn)
