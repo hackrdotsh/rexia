@@ -1892,7 +1892,7 @@ impl Workspace {
                 .child(self.render_settings(page, theme, cx))
                 .into_any_element(),
             Overlay::ScriptPrompt(prompt) => panel
-                .w(px(640.).min(window.viewport_size().width - px(32.)))
+                .w(px(560.).min(window.viewport_size().width - px(32.)))
                 .max_h(px(520.).min(window.viewport_size().height - px(96.)))
                 .child(self.render_script_prompt(prompt, theme, cx))
                 .into_any_element(),

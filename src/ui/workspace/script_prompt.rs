@@ -1,8 +1,8 @@
-use super::{Workspace, overlay::Overlay};
+use super::{Workspace, overlay::Overlay, sidebar::checkbox};
 use crate::{
     rex::{
         host::HostCommand,
-        prompt::{Prompt, Request},
+        prompt::{Picker, Prompt, Request},
     },
     ui::{
         icons::icon,
@@ -11,10 +11,15 @@ use crate::{
     },
 };
 use gpui::{
-    AnyElement, Context, Entity, FocusHandle, Focusable, ScrollHandle, Subscription, Window, div,
-    prelude::*, px,
+    AnyElement, Context, Entity, FocusHandle, Focusable, FontWeight, Pixels, ScrollHandle,
+    Subscription, Window, div, prelude::*, px,
 };
 use serde_json::{Value, json};
+
+/// The space between the panel's sides and its field, rows and buttons.
+const EDGE: Pixels = px(10.);
+/// The space inside a row, before its text.
+const ROW_PADDING: Pixels = px(12.);
 
 pub(super) struct ScriptPrompt {
     host: String,
@@ -101,7 +106,10 @@ impl Workspace {
         let fields = request.prompt.fields();
         let value = fields.value.clone();
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(fields.placeholder.clone(), cx);
+            let mut input = match &request.prompt {
+                Prompt::Input(_) => TextInput::new(fields.placeholder.clone(), cx).compact(),
+                Prompt::Pick(picker) => TextInput::new(pick_placeholder(picker), cx).search(),
+            };
             input.set_text(value.clone(), cx);
             input
         });
@@ -242,117 +250,236 @@ impl Workspace {
             .iter()
             .find(|host| host.config.id == prompt.host)
             .map_or_else(|| prompt.host.clone(), |host| host.config.label.clone());
-        let mut body = div().flex().flex_col().gap(px(8.)).p(px(12.)).min_h_0();
-        body = body
+        let text = prompt.input.read(cx).text().to_owned();
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            // The title lines up with the rows' text, inside their padding.
             .child(
                 div()
-                    .text_size(px(12.))
-                    .text_color(theme.text_muted)
-                    .child(format!("{asker} asks")),
+                    .flex()
+                    .flex_col()
+                    .flex_none()
+                    .gap(px(2.))
+                    .px(EDGE + ROW_PADDING)
+                    .pt(px(14.))
+                    .pb(px(10.))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(theme.text_muted)
+                            .child(format!("{asker} asks")),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(fields.title.clone()),
+                    ),
             )
-            .child(div().text_size(px(15.)).child(fields.title.clone()))
-            .child(prompt.input.clone());
+            .child(div().flex_none().px(EDGE).child(prompt.input.clone()));
+        let submit = match &prompt.request.prompt {
+            Prompt::Input(_) => Some((
+                fields.confirm.clone().unwrap_or_else(|| "Use Text".into()),
+                "Enter",
+            )),
+            Prompt::Pick(picker) if picker.multiple => Some((
+                format!(
+                    "{} ({})",
+                    fields.confirm.as_deref().unwrap_or("Choose"),
+                    prompt.checked.iter().filter(|value| **value).count()
+                ),
+                "Ctrl+Enter",
+            )),
+            Prompt::Pick(picker) if picker.allow_other && !text.is_empty() => Some((
+                format!("Use “{text}”"),
+                if prompt.shown.is_empty() {
+                    "Enter"
+                } else {
+                    "Ctrl+Enter"
+                },
+            )),
+            Prompt::Pick(_) => None,
+        };
         if let Prompt::Pick(picker) = &prompt.request.prompt {
-            let rows = prompt
+            let rows: Vec<_> = prompt
                 .shown
                 .iter()
-                .copied()
                 .enumerate()
                 .map(|(position, index)| {
-                    let item = &picker.items[index];
-                    let glyph = item.icon.as_deref().and_then(prompt_icon);
-                    div()
-                        .id(("script-prompt-item", position))
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .px(px(8.))
-                        .py(px(5.))
-                        .rounded(theme.radius_small())
-                        .cursor_pointer()
-                        .when(position == prompt.selected, |row| {
-                            row.bg(theme.primary_container)
-                        })
-                        .when(picker.multiple, |row| {
-                            row.child(if prompt.checked[index] { "☑" } else { "☐" })
-                        })
-                        .children(
-                            glyph.map(|glyph| icon(glyph).size(px(16.)).text_color(theme.text)),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .child(div().truncate().child(item.title().to_owned()))
-                                .children(item.subtitle.as_ref().map(|text| {
-                                    div().truncate().text_size(px(11.)).child(text.clone())
-                                })),
-                        )
-                        .children(
-                            item.detail
-                                .as_ref()
-                                .map(|text| div().text_size(px(11.)).child(text.clone())),
-                        )
-                        .on_click(cx.listener(move |ws, _, window, cx| {
-                            if let Some(Overlay::ScriptPrompt(prompt)) = &mut ws.overlay {
-                                prompt.selected = position;
-                            }
-                            ws.submit_script_prompt(false, window, cx);
-                        }))
-                });
+                    self.script_prompt_row(prompt, picker, position, *index, theme, cx)
+                })
+                .collect();
+            let empty = (rows.is_empty() && (picker.multiple || !picker.allow_other)).then(|| {
+                div()
+                    .px(ROW_PADDING)
+                    .py(px(8.))
+                    .text_size(px(13.))
+                    .text_color(theme.text_muted)
+                    .child("No matches")
+            });
+            // Without buttons below, the rows stop short of the panel's rounded corners.
+            let below = if submit.is_some() {
+                px(0.)
+            } else {
+                theme.corner_clearance(EDGE).max(EDGE)
+            };
             body = body.child(
                 div()
                     .id("script-prompt-list")
                     .flex()
                     .flex_col()
+                    .gap(px(1.))
                     .min_h_0()
+                    .px(EDGE)
+                    .mt(px(8.))
+                    .mb(below)
                     .overflow_y_scroll()
                     .track_scroll(&prompt.scroll)
-                    .children(rows),
+                    .children(rows)
+                    .children(empty),
             );
         }
-        let submit = match &prompt.request.prompt {
-            Prompt::Input(_) => Some(fields.confirm.clone().unwrap_or_else(|| "Use Text".into())),
-            Prompt::Pick(picker) if picker.multiple => Some(format!(
-                "{} ({}) · Ctrl+Enter",
-                fields.confirm.as_deref().unwrap_or("Choose"),
-                prompt.checked.iter().filter(|value| **value).count()
-            )),
-            Prompt::Pick(picker) if picker.allow_other => {
-                Some("Use Typed Text · Ctrl+Enter".into())
-            }
-            _ => None,
+        // While Enter picks the highlighted row, using the typed text is the lesser choice.
+        let quiet = matches!(&prompt.request.prompt, Prompt::Pick(picker) if !picker.multiple)
+            && !prompt.shown.is_empty();
+        let (fill, on_fill) = if quiet {
+            (theme.overlay(0.08), theme.text)
+        } else {
+            (theme.primary, theme.on_primary)
         };
-        body.child(
+        body.children(submit.map(|(label, key)| {
+            let button = |id: &'static str| {
+                div()
+                    .id(id)
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .h(px(28.))
+                    .px(px(12.))
+                    .rounded(theme.radius())
+                    .text_size(px(13.))
+                    .cursor_pointer()
+            };
             div()
                 .flex()
+                .flex_none()
                 .justify_end()
-                .gap(px(8.))
+                .gap(px(6.))
+                .p(EDGE)
                 .child(
-                    div()
-                        .id("cancel-script-prompt")
-                        .px(px(10.))
-                        .py(px(5.))
-                        .cursor_pointer()
+                    button("cancel-script-prompt")
+                        .flex_none()
+                        .text_color(theme.text_muted)
+                        .hover(|d| d.bg(theme.overlay(0.06)))
                         .child("Cancel")
                         .on_click(cx.listener(|ws, _, window, cx| ws.close_overlay(window, cx))),
                 )
-                .children(submit.map(|title| {
-                    div()
-                        .id("submit-script-prompt")
-                        .px(px(10.))
-                        .py(px(5.))
-                        .rounded(theme.radius_small())
-                        .bg(theme.primary)
-                        .text_color(theme.background)
-                        .cursor_pointer()
-                        .child(title)
+                .child(
+                    button("submit-script-prompt")
+                        .min_w_0()
+                        .bg(fill)
+                        .text_color(on_fill)
+                        .hover(|d| d.opacity(0.9))
+                        .child(div().min_w_0().truncate().child(label))
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_size(px(11.))
+                                .text_color(on_fill.opacity(0.7))
+                                .child(key),
+                        )
                         .on_click(cx.listener(|ws, _, window, cx| {
                             ws.submit_script_prompt(true, window, cx)
-                        }))
-                })),
-        )
+                        })),
+                )
+        }))
         .into_any_element()
+    }
+
+    /// One choice, drawn like a row of rexia's own lists.
+    fn script_prompt_row(
+        &self,
+        prompt: &ScriptPrompt,
+        picker: &Picker,
+        position: usize,
+        index: usize,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let item = &picker.items[index];
+        let selected = position == prompt.selected;
+        let (fg, muted) = if selected {
+            (theme.on_primary, theme.on_primary.opacity(0.75))
+        } else {
+            (theme.text, theme.text_muted)
+        };
+        let small = |text: &String| {
+            div()
+                .truncate()
+                .text_size(px(11.))
+                .text_color(muted)
+                .child(text.clone())
+        };
+        div()
+            .id(("script-prompt-item", position))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(8.))
+            .min_h(px(30.))
+            .px(ROW_PADDING)
+            .py(px(5.))
+            .rounded(theme.radius())
+            .cursor_pointer()
+            .text_size(px(13.))
+            .text_color(fg)
+            .when(selected, |row| row.bg(theme.primary))
+            .when(!selected, |row| row.hover(|d| d.bg(theme.overlay(0.06))))
+            .when(picker.multiple, |row| {
+                let checked = prompt.checked[index];
+                row.child(if selected {
+                    // The usual box would vanish into the selected row's own color.
+                    let mut inverse = theme.clone();
+                    std::mem::swap(&mut inverse.primary, &mut inverse.on_primary);
+                    checkbox(checked, &inverse).border_color(theme.on_primary)
+                } else {
+                    checkbox(checked, theme)
+                })
+            })
+            .children(
+                item.icon
+                    .as_deref()
+                    .and_then(prompt_icon)
+                    .map(|glyph| icon(glyph).flex_none().size(px(16.)).text_color(muted)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().child(item.title().to_owned()))
+                    .children(item.subtitle.as_ref().map(small)),
+            )
+            .children(item.detail.as_ref().map(|text| small(text).flex_none()))
+            .on_click(cx.listener(move |ws, _, window, cx| {
+                if let Some(Overlay::ScriptPrompt(prompt)) = &mut ws.overlay {
+                    prompt.selected = position;
+                }
+                ws.submit_script_prompt(false, window, cx);
+            }))
+            .into_any_element()
+    }
+}
+
+/// The field's hint when the script doesn't give one.
+fn pick_placeholder(picker: &Picker) -> String {
+    if !picker.fields.placeholder.is_empty() {
+        picker.fields.placeholder.clone()
+    } else if picker.allow_other && !picker.multiple {
+        "Filter, or type another answer".into()
+    } else {
+        "Filter".into()
     }
 }
 

@@ -57,18 +57,34 @@ fn scripts_ask_and_resume_without_losing_the_open_palette() {
     assert_eq!(query.as_deref(), Some("copy"));
 
     let result = ask(&mut h, "prompt_pick_fixture", "Choose a file");
+    h.screenshot("prompt-pick");
     h.type_text("docs");
     h.press("enter");
     assert_eq!(finish(&mut h, result)["result"]["answer"], "first");
 
     let result = ask(&mut h, "prompt_multiple_fixture", "Choose files");
-    h.press("down enter ctrl-enter");
+    h.press("down enter");
+    h.screenshot("prompt-multiple");
+    h.press("ctrl-enter");
     assert_eq!(
         finish(&mut h, result)["result"]["answer"],
         json!(["first", "second"])
     );
 
+    // Typed text that matches no choice is an answer of its own, where the script allows it.
+    let result = ask(&mut h, "prompt_other_fixture", "Which port?");
+    h.screenshot("prompt-other");
+    h.type_text("30");
+    h.screenshot("prompt-other-typed");
+    h.type_text("99");
+    h.press("enter");
+    assert_eq!(
+        finish(&mut h, result)["result"]["answer"],
+        json!({"text": "3099"})
+    );
+
     let result = ask(&mut h, "prompt_text_fixture", "Enter a note");
+    h.screenshot("prompt-text");
     h.press("escape");
     assert_eq!(finish(&mut h, result)["result"]["reason"], "cancelled");
 
