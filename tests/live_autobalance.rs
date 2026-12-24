@@ -161,6 +161,35 @@ fn drag(h: &mut Harness, from: Point<Pixels>, to: Point<Pixels>) {
 }
 
 #[test]
+fn a_divider_stays_just_off_the_middle() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let control = common::connect(&address);
+    let sessions = Sessions::create(&control, "rexia-divider-middle");
+    let mut h = Harness::open(&address, &sessions.ids[0], 1200., 700.);
+    h.wait("a prompt", |m| {
+        (!focused_text(m).trim().is_empty()).then_some(())
+    });
+    h.run("pane.split.right", Value::Null);
+    h.wait("two panes", |m| widths(m, 2));
+    let area = h.workspace(|ws| ws.pane_area());
+    let across =
+        |x: f64| area.origin + gpui::point(area.size.width * x as f32, area.size.height * 0.5);
+    let mut from = 0.5;
+    for to in [0.51, 0.495, 0.52] {
+        drag(&mut h, across(from), across(to));
+        let placed = h.wait("the divider where it was dropped", |m| {
+            let w = widths(m, 2)?;
+            ((w[0] - to).abs() < 0.002).then_some(w[0])
+        });
+        println!("dropped at {to}: {placed:.4}");
+        from = placed;
+    }
+    drop(sessions);
+}
+
+#[test]
 fn double_clicking_a_divider_evens_its_panes() {
     let Some(address) = common::server() else {
         return;

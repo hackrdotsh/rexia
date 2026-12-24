@@ -1350,7 +1350,7 @@ impl Workspace {
                 } else {
                     (fy - rect.y) / rect.h.max(1e-6)
                 };
-                divider.ratio = autobalance::snapped(ratio).clamp(limits.0, limits.1);
+                divider.ratio = ratio.clamp(limits.0, limits.1);
                 glowing = Some(Grip::divider(divider));
                 // Floating splits preview locally; tiled splits follow the server.
                 if let Some(sent) = sent

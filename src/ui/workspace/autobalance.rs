@@ -5,18 +5,6 @@ use super::Workspace;
 use crate::rex::view;
 use serde_json::json;
 
-/// A divider dropped this close to the middle of its split goes to the middle.
-const SNAP: f64 = 0.03;
-
-/// The ratio a dragged divider ends at: the middle when it's near it.
-pub fn snapped(ratio: f64) -> f64 {
-    if (ratio - 0.5).abs() < SNAP {
-        0.5
-    } else {
-        ratio
-    }
-}
-
 impl Workspace {
     /// Balance the tab on screen if its panes changed since rexia last looked.
     pub(super) fn autobalance(&mut self) {
