@@ -25,6 +25,11 @@ fn settings_page_opens_switches_sections_and_applies_changes() {
         h.workspace(|ws| ws.settings_section()),
         Some(SettingsSection::Interface)
     );
+    let panel = h.wait_ui("Settings", |ws| ws.element_bounds("settings-panel"));
+    let margin = gpui::px(24.);
+    assert_eq!(panel.origin, gpui::point(margin, margin));
+    assert_eq!(panel.right(), gpui::px(1280.) - margin);
+    assert_eq!(panel.bottom(), gpui::px(800.) - margin);
     h.screenshot("settings-interface");
     h.press("tab");
     assert_eq!(
@@ -78,5 +83,23 @@ fn settings_page_opens_switches_sections_and_applies_changes() {
     assert!(h.workspace(|ws| ws.settings_section().is_some()));
     h.press("ctrl-,");
     assert_eq!(h.workspace(|ws| ws.settings_section()), None);
+    drop(sessions);
+}
+
+#[test]
+fn settings_fills_a_wide_window() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let control = common::connect(&address);
+    let sessions = Sessions::create(&control, "rexia-settings-wide");
+    let mut h = Harness::open(&address, &sessions.ids[0], 2200., 1200.);
+    h.wait("a prompt", |m| {
+        (!focused_text(m).trim().is_empty()).then_some(())
+    });
+    h.press("ctrl-,");
+    let panel = h.wait_ui("Settings", |ws| ws.element_bounds("settings-panel"));
+    assert_eq!(panel.right(), gpui::px(2200. - 24.));
+    h.screenshot("settings-wide");
     drop(sessions);
 }

@@ -7,8 +7,13 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Settings fills the window, with an even margin around it.
+
 ### Fixed
 
+- Settings' left corners are rounded like its right ones.
 - Activity, View Activity and hover cards list a program once when it reports the same thing
   for itself and for its only task, as OpenCode does.
 - A program that goes idle after working, without reporting done, now counts as finished: it

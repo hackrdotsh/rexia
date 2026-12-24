@@ -2936,7 +2936,16 @@ impl Workspace {
             crate::rex::host::Connection::Connecting => "Connecting…",
             crate::rex::host::Connection::Disconnected(_) => "Not running",
         };
+        // The panel clips to a rectangle, so the nav's own background follows its corners,
+        // inside the border.
+        let border = if theme.popup_borders {
+            theme.border_width
+        } else {
+            px(0.)
+        };
+        let corner = (theme.radius_large() - border).max(px(0.));
         let mut nav = div()
+            .rounded_l(corner)
             .flex()
             .flex_col()
             .flex_none()
@@ -3013,6 +3022,10 @@ impl Workspace {
                             .flex()
                             .flex_col()
                             .flex_none()
+                            // In a wide window, controls stay near their labels.
+                            .w_full()
+                            .max_w(px(1100.))
+                            .mx_auto()
                             .child(
                                 div()
                                     .text_size(px(15.))

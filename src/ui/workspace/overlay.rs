@@ -787,6 +787,9 @@ fn focus_input(input: &Entity<TextInput>, window: &mut Window, cx: &mut Context<
     window.focus(&handle, cx);
 }
 
+/// The space around Settings, which otherwise fills the window.
+const SETTINGS_MARGIN: gpui::Pixels = px(24.);
+
 impl Workspace {
     /// What's typed into an open list's field.
     pub fn list_query(&self, cx: &gpui::App) -> Option<String> {
@@ -1881,10 +1884,11 @@ impl Workspace {
                 .gap(px(12.))
                 .child(self.render_dialog(dialog, theme, cx))
                 .into_any_element(),
-            // Settings fills most of the window, like Rex's own Settings window.
             Overlay::Settings(page) => panel
-                .w(px(960.).min(window.viewport_size().width - px(48.)))
-                .h((window.viewport_size().height - px(72.)).max(px(320.)))
+                .relative()
+                .child(self.track_bounds("settings-panel".into(), cx))
+                .w(window.viewport_size().width - SETTINGS_MARGIN * 2.)
+                .h(window.viewport_size().height - SETTINGS_MARGIN * 2.)
                 .child(self.render_settings(page, theme, cx))
                 .into_any_element(),
             Overlay::ScriptPrompt(prompt) => panel
@@ -1904,7 +1908,7 @@ impl Workspace {
                 .flex_col()
                 .items_center()
                 .pt(if matches!(overlay, Overlay::Settings(_)) {
-                    px(36.)
+                    SETTINGS_MARGIN
                 } else {
                     px(72.)
                 })
