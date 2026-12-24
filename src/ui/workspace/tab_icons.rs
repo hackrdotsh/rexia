@@ -1,7 +1,7 @@
 //! The stack of pane icons on each tab: which panes show, and how each is colored.
-use super::{Workspace, status_motion::StatusMotion};
+use super::{Workspace, status_marks, status_motion::StatusMotion};
 use crate::{
-    rex::{activity::ProgramState, host::HostModel, view::Window},
+    rex::{host::HostModel, view::Window},
     settings::{InterfaceSettings, ShellIconTheme, TabIconColor},
     ui::{
         icons::icon,
@@ -10,15 +10,11 @@ use crate::{
     },
 };
 use gpui::prelude::FluentBuilder;
-use gpui::{
-    AnyElement, BoxShadow, Div, Hsla, IntoElement, ParentElement, Styled, Transformation, div, px,
-};
+use gpui::{AnyElement, BoxShadow, Hsla, IntoElement, ParentElement, Styled, div, px};
 
 /// Vertical tabs show up to three icons; horizontal tabs up to five.
 pub const VERTICAL_MAX: u8 = 3;
 pub const HORIZONTAL_MAX: u8 = 5;
-/// Across a working program's donut.
-const DONUT_SIZE: f32 = 8.;
 
 /// One icon on a tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,7 +104,7 @@ pub fn with_status(
     icons: Option<AnyElement>,
     width: f32,
     size: f32,
-    status: Option<ProgramState>,
+    status: Option<status_marks::Mark>,
     ring: Hsla,
     motion: &StatusMotion,
     theme: &Theme,
@@ -119,65 +115,7 @@ pub fn with_status(
         .flex_none()
         .w(px(width))
         .children(icons);
-    mark_icon(column, size + 4., status, ring, motion, theme).into_any_element()
-}
-
-/// Marks an icon `size` wide with a program's status on its corner: a turning donut while it
-/// works, and a dot when it needs the user or has finished, with a hop now and then while it
-/// waits. `ring` is the color behind the icon, which sets the mark off from it. `holder`
-/// must be `relative`, with the icon at its top left.
-pub fn mark_icon(
-    holder: Div,
-    size: f32,
-    status: Option<ProgramState>,
-    ring: Hsla,
-    motion: &StatusMotion,
-    theme: &Theme,
-) -> Div {
-    // Both marks share a center, just inside the icon's top right corner.
-    let mark = |edge: f32| {
-        div()
-            .absolute()
-            .top(px(1.5 - edge / 2.))
-            .left(px(size - 1.5 - edge / 2.))
-            .size(px(edge))
-            .rounded_full()
-    };
-    match status {
-        None | Some(ProgramState::Idle) => holder,
-        Some(state @ ProgramState::Working) => {
-            let turn = motion.donut_turn().unwrap_or_default();
-            holder.child(
-                mark(DONUT_SIZE + 3.)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .bg(ring)
-                    .child(
-                        icon("donut")
-                            .flex_none()
-                            .size(px(DONUT_SIZE))
-                            .text_color(super::state_color(state, theme))
-                            .with_transformation(Transformation::rotate(gpui::radians(
-                                turn * std::f32::consts::TAU,
-                            ))),
-                    ),
-            )
-        }
-        Some(state) => {
-            let hop = matches!(state, ProgramState::Blocked | ProgramState::Error)
-                .then(|| motion.hop())
-                .flatten();
-            holder
-                .child(
-                    mark(8.)
-                        .bg(super::state_color(state, theme))
-                        .border(px(1.5))
-                        .border_color(ring),
-                )
-                .when_some(hop, |holder, hop| holder.top(px(-hop)))
-        }
-    }
+    status_marks::on_corner(column, size + 4., status, ring, motion, theme).into_any_element()
 }
 
 fn icon_offset(index: usize, tile: f32) -> f32 {

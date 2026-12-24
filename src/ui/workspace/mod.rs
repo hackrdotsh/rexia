@@ -47,6 +47,7 @@ mod sidebar_views;
 pub mod sidebar_width;
 mod ssh;
 pub mod ssh_questions;
+mod status_marks;
 pub mod status_motion;
 pub mod tab_hints;
 pub mod tab_icons;
@@ -59,7 +60,7 @@ mod windows;
 mod workspaces;
 
 use super::{
-    components::{SMALL_ICON_BUTTON_WIDTH, dot, small_icon_button},
+    components::{SMALL_ICON_BUTTON_WIDTH, small_icon_button},
     fonts::{self, TerminalFont},
     icons::icon,
     terminal::{FrameChrome, PaneEvent, TerminalPane},
@@ -91,7 +92,7 @@ use gpui::{
 pub use overlay::{Confirm, ListKind, RenameTarget};
 pub use preferences::Section as SettingsSection;
 use resize_glow::Grip;
-use status_motion::{StatusClock, StatusMotion};
+use status_motion::StatusClock;
 
 /// Settings that apply to the whole process: the startup command, generated titles and
 /// font smoothing.
@@ -2200,7 +2201,9 @@ impl Workspace {
                     .child(label),
             )
             .children(self.pane_host_label(block_id, theme))
-            .children(status.map(|(state, badge)| activity_mark(state, badge, &motion, theme)));
+            .children(status.map(|(state, badge)| {
+                status_marks::beside_text((state, badge), None, &motion, theme)
+            }));
 
         let press: PressListener = if let Some(layer) = floating {
             let (layer_id, session) = (layer.to_owned(), session.to_owned());
@@ -2647,54 +2650,6 @@ fn disclosure_color(
     } else {
         surface.blend(label.opacity(0.75))
     }
-}
-
-/// A program's status, as Rex marks it: dots that light in turn while it works, and a
-/// dot and its word when it needs the user, hopping now and then until it gets attention.
-fn activity_mark(
-    state: ProgramState,
-    badge: &'static str,
-    motion: &StatusMotion,
-    theme: &Theme,
-) -> AnyElement {
-    if state == ProgramState::Working {
-        return working_dots(motion, theme);
-    }
-    let tint = state_color(state, theme);
-    let mut mark = div()
-        .relative()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(4.))
-        .child(dot(tint, 7.));
-    if matches!(
-        state,
-        ProgramState::Blocked | ProgramState::Error | ProgramState::Done
-    ) {
-        mark = mark.child(div().text_size(px(11.)).text_color(tint).child(badge));
-    }
-    if matches!(state, ProgramState::Blocked | ProgramState::Error)
-        && let Some(hop) = motion.hop()
-    {
-        mark = mark.top(px(-hop));
-    }
-    mark.into_any_element()
-}
-
-fn working_dots(motion: &StatusMotion, theme: &Theme) -> AnyElement {
-    let dots = (0..3).map(|index| {
-        let opacity = motion.dot_opacity(index).unwrap_or(0.6);
-        dot(theme.text, 4.).opacity(opacity)
-    });
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(2.5))
-        .px(px(2.))
-        .children(dots)
-        .into_any_element()
 }
 
 impl Workspace {

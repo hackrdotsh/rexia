@@ -1,8 +1,9 @@
 //! Program activity in the workspace: badges on tabs, sessions and pane headers, desktop
 //! notifications and sounds for panes out of view, and the sidebar's activity list.
 use super::{
-    Workspace, activity_mark,
+    Workspace,
     sidebar_views::{divide, view_title},
+    status_marks,
 };
 use crate::{
     notify::{Note, Notifier, Urgency},
@@ -526,10 +527,12 @@ impl Workspace {
                                 },
                             ),
                     )
-                    .children(
-                        row.mark
-                            .map(|(state, badge)| activity_mark(state, badge, &motion, theme)),
-                    )
+                    .children(row.mark.map(|(state, badge)| {
+                        // Level with the icon, across from the title.
+                        div().flex().flex_none().items_center().h(px(20.)).child(
+                            status_marks::beside_text((state, badge), None, &motion, theme),
+                        )
+                    }))
                     .on_click(cx.listener(move |ws, _, _, cx| {
                         ws.select_session(host, session.clone(), cx);
                         ws.hosts[host].handle.call(

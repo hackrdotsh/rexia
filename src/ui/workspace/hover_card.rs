@@ -1,6 +1,6 @@
 //! Hover cards: resting the pointer on a tab shows each of its panes' program, activity
 //! and directory. A pane in the card is a button that goes to it. Cards follow the panes live while they're open.
-use super::{Workspace, state_color};
+use super::{Workspace, state_color, status_marks};
 use crate::{
     rex::{
         activity::{self, ProgramState},
@@ -216,6 +216,12 @@ impl Render for HoverCard {
             });
         }
 
+        let style = self
+            .workspace
+            .upgrade()
+            .map_or_else(Default::default, |ws| {
+                ws.read(cx).settings.interface.status_style
+            });
         let mut card = div()
             .id("hover-card")
             .occlude()
@@ -334,7 +340,11 @@ impl Render for HoverCard {
                                 .flex()
                                 .items_center()
                                 .gap(px(6.))
-                                .child(div().flex_none().size(px(6.)).rounded_full().bg(state))
+                                .child(status_marks::sign(
+                                    (report.state, report.badge),
+                                    style,
+                                    &theme,
+                                ))
                                 .when_some(report.app.clone(), |d, app| {
                                     d.child(div().flex_none().child(app))
                                 })

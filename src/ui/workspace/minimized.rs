@@ -4,11 +4,12 @@
 //! dragged chip moves among the others, which make room as the sidebar's rows do, or takes
 //! them all to another corner.
 use super::{
-    Workspace, activity_mark,
+    Workspace,
     close_guard::CloseTarget,
     dragging::{Grab, SessionPreviewRows, SidebarList},
     header_reveal,
     motion::HoverFade,
+    status_marks,
 };
 use crate::{
     rex::{host::HostModel, view},
@@ -189,8 +190,9 @@ impl Workspace {
             .iter()
             .filter_map(|block| block.block_id.as_deref())
             .find_map(|id| self.mark_for(self.pane_home(id).0, id, model.blocks.get(id)));
-        let mark = status
-            .map(|(state, badge)| activity_mark(state, badge, &self.status_motion(cx), theme));
+        let mark = status.map(|(state, badge)| {
+            status_marks::beside_text((state, badge), None, &self.status_motion(cx), theme)
+        });
         let colors = self
             .panes
             .get(&block_id)

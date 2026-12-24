@@ -3,8 +3,8 @@
 //! Session and Add Host after. Down a side they're a column under
 //! the filter; along the top or bottom they run across one row that scrolls sideways.
 use super::{
-    SIDEBAR_HOVER, SIDEBAR_SELECTED, Workspace, activity_mark, close_guard, disclosure_color,
-    dragging, hover_card, muted_mark, sidebar::sidebar_list, tab_icons,
+    SIDEBAR_HOVER, SIDEBAR_SELECTED, Workspace, close_guard, disclosure_color, dragging,
+    hover_card, muted_mark, sidebar::sidebar_list, status_marks, tab_icons,
 };
 use crate::{
     rex::{host::HostModel, view::View},
@@ -331,11 +331,9 @@ impl Workspace {
                                             }),
                                     ),
                             )
-                            .children(
-                                activity.map(|(state, badge)| {
-                                    activity_mark(state, badge, &motion, theme)
-                                }),
-                            )
+                            .children(activity.map(|(state, badge)| {
+                                status_marks::beside_text((state, badge), None, &motion, theme)
+                            }))
                             // Row actions, shown while the pointer is on the row.
                             .child(
                                 div()
@@ -601,7 +599,7 @@ impl Workspace {
                                 tab_icons::icon_limit(&self.settings.interface, true),
                             ),
                             13.,
-                            mark.map(|(state, _)| state),
+                            mark,
                             row_surface,
                             &motion,
                             theme,

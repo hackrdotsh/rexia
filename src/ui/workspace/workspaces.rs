@@ -13,12 +13,11 @@ use super::{
     preferences,
     sidebar::sidebar_list,
     sidebar_views::view_title,
-    tab_icons,
+    status_marks, tab_icons,
 };
 use crate::{
     panes::{self, Side, Source},
     rex::{
-        activity::ProgramState,
         data::TERMINAL_CREATOR,
         endpoint::Endpoint,
         host::{Connection, HostCommand, HostHandle, HostModel},
@@ -1017,14 +1016,13 @@ impl Workspace {
         cx.notify();
     }
 
-    fn workspace_mark(&self, workspace: &panes::Workspace) -> Option<ProgramState> {
+    fn workspace_mark(&self, workspace: &panes::Workspace) -> Option<status_marks::Mark> {
         let marks = workspace.sources.iter().filter_map(|source| {
             let host = self.host_named(&source.host)?;
             let model = self.hosts[host].handle.snapshot();
-            let mark = self.mark_for(host, &source.block, model.blocks.get(&source.block))?;
-            Some(mark.0)
+            self.mark_for(host, &source.block, model.blocks.get(&source.block))
         });
-        marks.max()
+        marks.max_by_key(|(state, _)| *state)
     }
 
     /// The sidebar's Workspaces view: each by name, with its panes' icons and their most

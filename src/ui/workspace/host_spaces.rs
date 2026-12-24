@@ -1,7 +1,7 @@
 //! Interface › Separate hosts into spaces: the sidebar shows the active host alone, as
 //! Zen's workspaces do. A row of the hosts' icons, each marked with its most urgent program
 //! status, switches between them, and so does a sideways swipe on the sidebar.
-use super::{SIDEBAR_HOVER, Workspace, gestures::Swipe, motion, tab_icons};
+use super::{SIDEBAR_HOVER, Workspace, gestures::Swipe, motion, status_marks};
 use crate::{
     rex::{
         activity::ProgramState,
@@ -227,10 +227,10 @@ impl Workspace {
                 (false, false) => 0.2,
             })
             .child(face);
-        let marked = tab_icons::mark_icon(
+        let marked = status_marks::on_corner(
             div().relative().flex_none().size(px(ICON_SIZE)).child(face),
             ICON_SIZE,
-            mark.map(|(state, _)| state),
+            mark,
             theme.sidebar,
             &self.status_motion(cx),
             theme,

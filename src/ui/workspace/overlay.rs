@@ -1,5 +1,5 @@
 //! Palettes, dialogs and the find bar, drawn over the workspace like Noctalia's panels.
-use super::{Target, Workspace, reveal::backdrop_blur};
+use super::{Target, Workspace, reveal::backdrop_blur, status_marks};
 use crate::{
     keymap,
     rex::{
@@ -11,7 +11,7 @@ use crate::{
     },
     ui::{
         actions,
-        components::{dot, icon_button, soft_shadow},
+        components::{icon_button, soft_shadow},
         fuzzy,
         input::{InputEvent, TextInput},
         theme::Theme,
@@ -1969,6 +1969,7 @@ impl Workspace {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let motion = self.status_motion(cx);
         let rows: Vec<AnyElement> = list
             .shown
             .iter()
@@ -2045,18 +2046,9 @@ impl Workspace {
                                         .child(detail)
                                 })),
                         )
-                        .children(item.status.map(|(state, badge)| {
-                            let color = if selected {
-                                fg
-                            } else {
-                                super::state_color(state, theme)
-                            };
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(4.))
-                                .child(dot(color, 7.))
-                                .child(div().text_size(px(11.)).text_color(color).child(badge))
+                        .children(item.status.map(|mark| {
+                            let on = selected.then_some((theme.primary, fg));
+                            status_marks::beside_text(mark, on, &motion, theme)
                         }))
                         .when(item.current, |d| {
                             d.child(div().text_size(px(11.)).text_color(muted).child("Current"))

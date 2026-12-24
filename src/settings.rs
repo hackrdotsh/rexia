@@ -206,6 +206,19 @@ pub enum TabIconColor {
     Never,
 }
 
+/// How a program's status is marked: beside its title, and on its icon's corner.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StatusStyle {
+    /// A turning donut or a circle, without words.
+    Circles,
+    /// Dots that light in turn, or a dot and a word.
+    #[default]
+    Dots,
+    /// Dots that light in turn, or an icon and a word.
+    Icons,
+}
+
 /// How a colored shell icon is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -564,6 +577,7 @@ pub struct InterfaceSettings {
     /// Show the tab filter search bar in the sidebar.
     pub sidebar_filter: bool,
     pub tab_icon_color: TabIconColor,
+    pub status_style: StatusStyle,
     /// Legacy preference retained for config compatibility; shell icons now follow their pane.
     pub shell_icon_theme: ShellIconTheme,
     /// How many pane icons a tab shows: up to three in vertical tabs, five in horizontal.
@@ -625,6 +639,7 @@ impl Default for InterfaceSettings {
             trackpad_gestures: true,
             sidebar_filter: true,
             tab_icon_color: TabIconColor::Always,
+            status_style: StatusStyle::Dots,
             shell_icon_theme: ShellIconTheme::Default,
             tab_icons: 3,
             pane_style: PaneStyle::Comfortable,

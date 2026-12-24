@@ -7,8 +7,15 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Choose how programs show their status, in Settings › Interface › Program status: Circles,
+  the rings from tab icons everywhere and without words; Dots, as before; or Icons, a question
+  mark, check, exclamation mark, lock or key in the status's color.
+
 ### Changed
 
+- Go to Anything marks working programs with the same moving dots as the sidebar.
 - Settings fills the window, with an even margin around it.
 - Questions from scripts (`rex.ui`) look like Rexia's other lists, hint at what their field is
   for, and offer typed text as an answer only once there is some.

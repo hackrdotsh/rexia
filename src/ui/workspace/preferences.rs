@@ -4,9 +4,11 @@ use super::{
     Workspace,
     overlay::Overlay,
     segmented::{Segmented, segment},
+    status_marks::{self, Mark},
 };
 use crate::settings::{
-    AnimationStyle, AppLinks, SelectionColor, SidebarGesture, SidebarTextSize, TabIconColor,
+    AnimationStyle, AppLinks, SelectionColor, SidebarGesture, SidebarTextSize, StatusStyle,
+    TabIconColor,
 };
 use crate::{
     rex::stream::CursorShape,
@@ -25,7 +27,7 @@ use crate::{
     },
 };
 use gpui::{
-    AnyElement, Context, Div, Entity, FontWeight, Keystroke, Pixels, SharedString, Stateful,
+    AnyElement, Context, Div, Entity, FontWeight, Keystroke, Pixels, Role, SharedString, Stateful,
     Subscription, Window, anchored, deferred, div, point, prelude::*, px,
 };
 
@@ -956,6 +958,105 @@ impl Workspace {
             .into_any_element()
     }
 
+    /// How programs' statuses are marked, each style shown by the marks it draws.
+    fn status_style_row(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        const ID: &str = "status-style";
+        const SAMPLES: [Mark; 4] = [
+            (ProgramState::Working, "Working"),
+            (ProgramState::Blocked, "Question"),
+            (ProgramState::Done, "Done"),
+            (ProgramState::Error, "Error"),
+        ];
+        let current = self.settings.interface.status_style;
+        let card = |style: StatusStyle, label: &'static str| {
+            let chosen = style == current;
+            let motion = self.status_motion(cx).in_style(style);
+            let surface = theme.surface.blend(theme.overlay(0.04));
+            let samples = SAMPLES.map(|mark| {
+                let program = div().relative().flex_none().size(px(16.)).child(
+                    icon("terminal-2")
+                        .size(px(16.))
+                        .text_color(theme.text_muted),
+                );
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .h(px(24.))
+                    .child(status_marks::on_corner(
+                        program,
+                        16.,
+                        Some(mark),
+                        surface,
+                        &motion,
+                        theme,
+                    ))
+                    .child(status_marks::beside_text(mark, None, &motion, theme))
+            });
+            div()
+                .id(SharedString::from(format!("{ID}-{label}")))
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .p(px(10.))
+                .rounded(theme.radius())
+                .bg(surface)
+                .border_1()
+                .border_color(if chosen {
+                    theme.primary
+                } else {
+                    theme.overlay(0.1)
+                })
+                .cursor_pointer()
+                .when(!chosen, |d| d.hover(|d| d.border_color(theme.overlay(0.3))))
+                .focusable()
+                .tab_index(0)
+                .focus_visible(|d| d.border_color(theme.text))
+                .role(Role::RadioButton)
+                .aria_label(label)
+                .aria_selected(chosen)
+                .child(self.track_bounds(format!("{ID}:{label}"), cx))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .h(px(20.))
+                        .mb(px(4.))
+                        .text_size(px(12.))
+                        .child(label)
+                        .when(chosen, |d| {
+                            d.child(icon("check").size(px(14.)).text_color(theme.primary))
+                        }),
+                )
+                .children(samples)
+                .on_click(cx.listener(move |ws, _, _, cx| {
+                    ws.update_settings(|s| s.interface.status_style = style, cx)
+                }))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                row(ID, "Program status", "", theme)
+                    .border_b_0()
+                    .children(self.reset_setting_control(ID, theme, cx)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .px(px(12.))
+                    .pb(px(12.))
+                    .child(card(StatusStyle::Circles, "Circles"))
+                    .child(card(StatusStyle::Dots, "Dots"))
+                    .child(card(StatusStyle::Icons, "Icons")),
+            )
+            .into_any_element()
+    }
+
     /// A button showing the current option that opens a menu of them all.
     pub(super) fn choice_menu<T: Copy + PartialEq + 'static>(
         &self,
@@ -1429,6 +1530,7 @@ impl Workspace {
                 ],
                 theme,
             ),
+            settings_group(None, vec![self.status_style_row(theme, cx)], theme),
             settings_group(
                 Some("Sidebar"),
                 {

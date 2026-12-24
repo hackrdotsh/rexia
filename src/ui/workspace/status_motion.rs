@@ -4,6 +4,7 @@
 //! four times a cycle, the donut turns in steps, a hop draws a handful of frames, and a frame
 //! the window draws anyway counts for all.
 use super::Workspace;
+use crate::settings::StatusStyle;
 use gpui::{App, Context, Task};
 use std::{
     cell::Cell,
@@ -44,6 +45,7 @@ struct Drawn {
 /// is off.
 #[derive(Clone)]
 pub struct StatusMotion {
+    pub style: StatusStyle,
     elapsed: Option<Duration>,
     active: bool,
     drawn: Rc<Cell<Drawn>>,
@@ -52,9 +54,18 @@ pub struct StatusMotion {
 impl StatusMotion {
     pub fn still() -> Self {
         Self {
+            style: StatusStyle::default(),
             elapsed: None,
             active: true,
             drawn: Rc::default(),
+        }
+    }
+
+    /// The same motion for marks in another style.
+    pub fn in_style(&self, style: StatusStyle) -> Self {
+        Self {
+            style,
+            ..self.clone()
         }
     }
 
@@ -256,6 +267,7 @@ impl Workspace {
             &clock.window
         };
         StatusMotion {
+            style: interface.status_style,
             elapsed: moving.then(|| region.rendered.get()),
             active: self.window_active,
             drawn: region.drawn.clone(),
@@ -343,6 +355,7 @@ mod tests {
     #[test]
     fn working_dots_light_in_turn_then_rest() {
         let motion = |at| StatusMotion {
+            style: StatusStyle::default(),
             elapsed: Some(ms(at)),
             active: true,
             drawn: Rc::default(),
@@ -388,6 +401,7 @@ mod tests {
     fn the_donut_turns_a_step_at_a_time() {
         let turn = |at, active| {
             let motion = StatusMotion {
+                style: StatusStyle::default(),
                 elapsed: Some(ms(at)),
                 active,
                 drawn: Rc::default(),
