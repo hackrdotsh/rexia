@@ -88,3 +88,42 @@ fn a_translucent_floating_pane_blurs_the_panes_under_it() {
     assert_eq!(differing(&blurred, &clear, pane), 0);
     drop(sessions);
 }
+
+#[test]
+fn popups_blur_what_is_behind_them_like_the_sidebar() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let control = common::connect(&address);
+    let sessions = Sessions::create(&control, "rexia-popup-blur");
+    let mut settings = common::test_settings(&address);
+    settings.interface.sidebar_opacity = 0.75;
+    settings.interface.animation = rexia::settings::AnimationStyle::Off;
+    let state = common::test_state(&sessions.ids[0]);
+    let mut h = Harness::open_with(settings, state, 1100., 800.);
+    h.wait("a prompt", |m| {
+        (!focused_text(m).trim().is_empty()).then_some(())
+    });
+    h.type_text("sh -c 'for i in $(seq 999); do printf \"row %s of text \" $i; done'");
+    h.press("enter");
+    h.wait("text to blur", |m| {
+        focused_text(m).contains("row 990 of").then_some(())
+    });
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    h.pump();
+
+    h.press("ctrl-shift-p");
+    let palette = h.wait_ui("the palette", |ws| ws.element_bounds("overlay-panel"));
+    let (blurred, clear) = shots(&mut h, "palette");
+    let behind = differing(&blurred, &clear, palette);
+    println!("palette: {behind} pixels differ");
+    assert!(behind > 5000, "the panes behind it are blurred");
+    h.press("escape");
+
+    // Settings covers the window, so it stays solid.
+    h.press("ctrl-,");
+    let page = h.wait_ui("Settings", |ws| ws.element_bounds("settings-panel"));
+    let (blurred, clear) = shots(&mut h, "settings");
+    assert_eq!(differing(&blurred, &clear, page), 0);
+    drop(sessions);
+}

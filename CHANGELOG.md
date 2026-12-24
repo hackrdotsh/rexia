@@ -12,6 +12,8 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings fills the window, with an even margin around it.
 - Questions from scripts (`rex.ui`) look like Rexia's other lists, hint at what their field is
   for, and offer typed text as an answer only once there is some.
+- The command palette, switchers, dialogs and script questions share the sidebar's color,
+  opacity and blur.
 
 ### Fixed
 

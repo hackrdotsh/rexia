@@ -1,5 +1,5 @@
 //! Palettes, dialogs and the find bar, drawn over the workspace like Noctalia's panels.
-use super::{Target, Workspace};
+use super::{Target, Workspace, reveal::backdrop_blur};
 use crate::{
     keymap,
     rex::{
@@ -1858,13 +1858,36 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let overlay = self.overlay.as_ref()?;
+        // Popups share the floating sidebar's surface: its color, opacity, edge and blur.
+        // Settings covers the window, so it stays solid.
+        let solid = matches!(overlay, Overlay::Settings(_));
+        let radius = theme.radius_large();
+        let blur = (!solid)
+            .then(|| {
+                backdrop_blur(
+                    self.settings.interface.sidebar_opacity(),
+                    gpui::Corners::all(radius),
+                )
+            })
+            .flatten();
         let panel = div()
             .flex()
             .flex_col()
-            .bg(theme.surface)
-            .rounded(theme.radius_large())
-            .when(theme.popup_borders, |d| {
-                d.border(theme.border_width).border_color(theme.border)
+            .rounded(radius)
+            .map(|d| {
+                if solid {
+                    d.bg(theme.surface).when(theme.popup_borders, |d| {
+                        d.border(theme.border_width).border_color(theme.border)
+                    })
+                } else {
+                    d.bg(self.sidebar_surface(theme)).border_1().border_color(
+                        if theme.popup_borders {
+                            theme.border
+                        } else {
+                            theme.overlay(0.14)
+                        },
+                    )
+                }
             })
             .overflow_hidden()
             .font_family(theme.ui_font.clone())
@@ -1930,7 +1953,9 @@ impl Workspace {
                         // Clicks inside the panel don't reach the scrim.
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .relative()
-                        .child(soft_shadow(theme.radius_large(), 0.6, theme))
+                        .child(self.track_bounds("overlay-panel".into(), cx))
+                        .children(blur)
+                        .child(soft_shadow(radius, 0.6, theme))
                         .child(content),
                 )
                 .into_any_element(),
