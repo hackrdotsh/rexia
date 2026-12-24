@@ -67,7 +67,7 @@ use super::{
     titles,
 };
 use crate::{
-    compositor::WindowRadius,
+    compositor::{self, WindowRadius},
     keymap::{self, Keymap},
     noctalia,
     rex::{
@@ -1514,7 +1514,15 @@ impl Workspace {
         }
         let session = model.selected.clone().unwrap_or_default();
         let gap = self.pane_gap();
-        self.window_radius = if gpui_window.is_fullscreen() || gpui_window.is_maximized() {
+        let reaches_edges = gpui_window.is_maximized()
+            && gpui_window.display(cx).is_some_and(|display| {
+                compositor::spans(
+                    gpui_window.viewport_size(),
+                    display.bounds().size,
+                    gpui_window.scale_factor(),
+                )
+            });
+        self.window_radius = if gpui_window.is_fullscreen() || reaches_edges {
             Some(px(0.))
         } else {
             cx.try_global::<WindowRadius>().and_then(|radius| radius.0)

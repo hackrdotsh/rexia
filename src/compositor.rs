@@ -6,7 +6,7 @@
 //! compositor gets a moderate blur.
 //!
 //! And how far it rounds a window's corners, for panes that reach them to follow.
-use gpui::{Pixels, px};
+use gpui::{Pixels, Size, px};
 use gpui_wgpu::BlurStyle;
 use std::{
     path::{Path, PathBuf},
@@ -58,6 +58,22 @@ pub fn window_radius() -> Option<Pixels> {
         return hyprland_option("decoration:rounding").map(px);
     }
     None
+}
+
+/// Whether a maximized `window` reaches the edges of its `display`, where compositors make it
+/// square. Maximizing can also fill the space inside the gaps, which keeps the corners round,
+/// and a window is told the same state for both. A bar takes from only one of the
+/// dimensions.
+///
+/// GPUI divides a Wayland display's size by the whole scale above the window's fractional
+/// `scale`, so the size is also compared with that undone.
+pub fn spans(window: Size<Pixels>, display: Size<Pixels>, scale: f32) -> bool {
+    // Fractional scales round.
+    const NEAR: Pixels = px(1.5);
+    [1., scale.ceil() / scale].into_iter().any(|by| {
+        (display.width * by - window.width).abs() < NEAR
+            || (display.height * by - window.height).abs() < NEAR
+    })
 }
 
 /// umbriel's radius is the whole decorated window's, so its borders take from the content's.
@@ -225,6 +241,18 @@ fn hyprland() -> Option<BlurStyle> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn maximized_windows_reach_the_edges_or_keep_their_gaps() {
+        let size = |w: f32, h: f32| gpui::size(px(w), px(h));
+        let display = size(5120., 2160.);
+        // Under a bar, to the edges.
+        assert!(spans(size(5120., 2118.), display, 1.));
+        assert!(spans(size(1920., 1238.), size(1440., 960.), 1.5));
+        assert!(!spans(size(1900., 1260.), size(1440., 960.), 1.5));
+        // Inside 4 px gaps and 2 px borders.
+        assert!(!spans(size(5108., 2106.), display, 1.));
+    }
 
     #[test]
     fn window_corners_are_read() {

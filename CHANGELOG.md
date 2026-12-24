@@ -25,7 +25,9 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Switching hosts shows the other host's tab at once, instead of flashing “Connecting tab…”
   when it was already connected.
 - Compact panes at the window's corners follow the corners the compositor gives the window
-  (umbriel, niri and Hyprland), instead of leaving uneven gaps.
+  (umbriel, niri and Hyprland), instead of leaving uneven gaps. A maximized window that
+  keeps its gaps stays round; one that reaches the display's edges, or is fullscreen, is
+  square.
 - Settings' left corners are rounded like its right ones.
 - Rows scrolled to the edge of a list, such as the command palette, no longer show past its
   rounded corners.
