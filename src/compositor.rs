@@ -1,9 +1,23 @@
-//! How the compositor blurs what's behind translucent windows, so rexia can blur what's
-//! behind its own floating panels the same way. niri, umbriel and Hyprland all describe a
-//! dual Kawase blur: passes, how far apart each samples, then noise and color adjustments.
-//! Read once at startup; any other compositor gets a moderate blur.
+//! What the compositor does to rexia's windows, read once at startup.
+//!
+//! How it blurs what's behind translucent windows, so rexia can blur what's behind its own
+//! floating panels the same way. niri, umbriel and Hyprland all describe a dual Kawase blur:
+//! passes, how far apart each samples, then noise and color adjustments. Any other
+//! compositor gets a moderate blur.
+//!
+//! And how far it rounds a window's corners, for panes that reach them to follow.
+use gpui::{Pixels, px};
 use gpui_wgpu::BlurStyle;
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+/// The radius the compositor cuts from the corners of a window's content, where it's known.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct WindowRadius(pub Option<Pixels>);
+
+impl gpui::Global for WindowRadius {}
 
 /// A blur like most compositors' defaults.
 const DEFAULT: BlurStyle = BlurStyle {
@@ -15,11 +29,77 @@ const DEFAULT: BlurStyle = BlurStyle {
     contrast: 1.,
 };
 
-/// The running compositor's blur, or `None` when it has blur turned off.
-pub fn detect() -> Option<BlurStyle> {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP")
+fn desktop() -> String {
+    std::env::var("XDG_CURRENT_DESKTOP")
         .unwrap_or_default()
-        .to_lowercase();
+        .to_lowercase()
+}
+
+/// How far the running compositor rounds a window's content, or `None` for one rexia can't
+/// ask.
+pub fn window_radius() -> Option<Pixels> {
+    let desktop = desktop();
+    if desktop.contains("umbriel") {
+        let option = |name: &str| {
+            let output = Command::new("umbriel")
+                .args(["config", "get", &format!("appearance.{name}")])
+                .output()
+                .ok()?;
+            String::from_utf8(output.stdout).ok()?.trim().parse().ok()
+        };
+        let borders = ["border_width", "outer_border_width"].map(option);
+        return Some(inside_borders(option("corner_radius")?, borders));
+    }
+    if desktop.contains("niri") {
+        let text = std::fs::read_to_string(config_dir().join("niri/config.kdl")).ok()?;
+        return niri_radius(&text).map(px);
+    }
+    if desktop.contains("hyprland") {
+        return hyprland_option("decoration:rounding").map(px);
+    }
+    None
+}
+
+/// umbriel's radius is the whole decorated window's, so its borders take from the content's.
+fn inside_borders(radius: f32, borders: [Option<f32>; 2]) -> Pixels {
+    let borders: f32 = borders.into_iter().flatten().sum();
+    px((radius - borders).max(0.))
+}
+
+/// The last `geometry-corner-radius` in one of niri's window rules that match every window.
+fn niri_radius(config: &str) -> Option<f32> {
+    let mut depth = 0usize;
+    let mut found = None;
+    let (mut in_rule, mut matches_all, mut radius) = (false, true, None);
+    for line in config.lines() {
+        let code = line.split("//").next().unwrap_or("").trim();
+        if depth == 0 && code.starts_with("window-rule") {
+            (in_rule, matches_all, radius) = (true, true, None);
+        } else if in_rule && depth == 1 {
+            let mut words = code.split_whitespace();
+            match words.next() {
+                Some("match" | "exclude") => matches_all = false,
+                Some("geometry-corner-radius") => {
+                    radius = words.next().and_then(|word| word.parse().ok());
+                }
+                _ => {}
+            }
+        }
+        depth += code.matches('{').count();
+        depth = depth.saturating_sub(code.matches('}').count());
+        if in_rule && depth == 0 && code.ends_with('}') {
+            in_rule = false;
+            if matches_all {
+                found = radius.or(found);
+            }
+        }
+    }
+    found
+}
+
+/// The running compositor's blur, or `None` when it has blur turned off.
+pub fn blur() -> Option<BlurStyle> {
+    let desktop = desktop();
     let config = config_dir();
     if desktop.contains("umbriel") {
         let text = std::fs::read_to_string(config.join("umbriel/config.toml")).ok();
@@ -113,20 +193,22 @@ fn niri(config: &str) -> Option<BlurStyle> {
     Some(style)
 }
 
+fn hyprland_option(name: &str) -> Option<f32> {
+    let output = Command::new("hyprctl")
+        .args(["getoption", name, "-j"])
+        .output()
+        .ok()?;
+    let value: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
+    value
+        .get("float")
+        .or_else(|| value.get("int"))
+        .and_then(|v| v.as_f64())
+        .map(|v| v as f32)
+}
+
 /// Hyprland's `decoration:blur` options, from `hyprctl`.
 fn hyprland() -> Option<BlurStyle> {
-    let option = |name: &str| -> Option<f32> {
-        let output = std::process::Command::new("hyprctl")
-            .args(["getoption", &format!("decoration:blur:{name}"), "-j"])
-            .output()
-            .ok()?;
-        let value: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
-        value
-            .get("float")
-            .or_else(|| value.get("int"))
-            .and_then(|v| v.as_f64())
-            .map(|v| v as f32)
-    };
+    let option = |name: &str| hyprland_option(&format!("decoration:blur:{name}"));
     if option("enabled") == Some(0.) {
         return None;
     }
@@ -143,6 +225,16 @@ fn hyprland() -> Option<BlurStyle> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn window_corners_are_read() {
+        assert_eq!(inside_borders(24., [Some(2.), Some(0.)]), px(22.));
+        assert_eq!(inside_borders(0., [Some(2.), None]), px(0.));
+        let config = "window-rule {\n    geometry-corner-radius 12\n    clip-to-geometry true\n}\n\
+                      window-rule {\n    match app-id=\"x\"\n    geometry-corner-radius 0\n}\n";
+        assert_eq!(niri_radius(config), Some(12.));
+        assert_eq!(niri_radius("layout {\n    gaps 4\n}\n"), None);
+    }
 
     #[test]
     fn umbriel_settings_are_read() {

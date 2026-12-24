@@ -67,6 +67,7 @@ use super::{
     titles,
 };
 use crate::{
+    compositor::WindowRadius,
     keymap::{self, Keymap},
     noctalia,
     rex::{
@@ -83,9 +84,9 @@ use crate::{
 };
 pub use actions::{Outcome, Target};
 use gpui::{
-    AnimationExt as _, AnyElement, App, Bounds, Context, DispatchPhase, Entity, FocusHandle,
-    Focusable, Hsla, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role, SharedString,
-    Task, TextRenderingMode, Window, canvas, div, prelude::*, px, relative,
+    AnimationExt as _, AnyElement, App, Bounds, Context, Corners, DispatchPhase, Entity,
+    FocusHandle, Focusable, Hsla, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role,
+    SharedString, Task, TextRenderingMode, Window, canvas, div, prelude::*, px, relative,
 };
 pub use overlay::{Confirm, ListKind, RenameTarget};
 pub use preferences::Section as SettingsSection;
@@ -366,6 +367,8 @@ pub struct Workspace {
     /// Local state changed since other windows last heard.
     state_changed: std::cell::Cell<bool>,
     tracker: crate::ui::activity::Tracker,
+    /// How far the compositor rounds this window now, where it's known.
+    window_radius: Option<Pixels>,
     notifier: Option<crate::notify::Notifier>,
     _tasks: Vec<Task<()>>,
     _watcher: Option<noctalia::Watcher>,
@@ -620,6 +623,7 @@ impl Workspace {
             settings_changed: std::cell::Cell::new(false),
             state_changed: std::cell::Cell::new(false),
             tracker: Default::default(),
+            window_radius: None,
             notifier: None,
             _tasks: tasks,
             _watcher: watcher,
@@ -1458,10 +1462,8 @@ impl Workspace {
         let tracker = canvas(
             move |bounds, _, cx| {
                 entity.update(cx, |ws, cx| {
-                    let width_changed = ws.area.size.width != bounds.size.width
-                        || (ws.area.size.height == px(0.) && bounds.size.height > px(0.));
-                    ws.area = bounds;
-                    if width_changed {
+                    if ws.area != bounds {
+                        ws.area = bounds;
                         cx.notify();
                     }
                 })
@@ -1497,6 +1499,12 @@ impl Workspace {
         }
         let session = model.selected.clone().unwrap_or_default();
         let gap = self.pane_gap();
+        self.window_radius = if gpui_window.is_fullscreen() || gpui_window.is_maximized() {
+            Some(px(0.))
+        } else {
+            cx.try_global::<WindowRadius>().and_then(|radius| radius.0)
+        };
+        let corners = self.area_corners(gpui_window.viewport_size(), theme);
         // Fading needs something to stand out against.
         let fade = if window.panes().len() > 1 {
             self.settings.interface.fade_inactive
@@ -1626,25 +1634,24 @@ impl Workspace {
             let faded_content =
                 (fade_content && !is_focused) || window_fade.is_some_and(|(_, content)| content);
             let floating = pane.floating.clone();
-            let corner = pane_inner_radius(
+            let edge = pane_edge(
                 theme,
                 floating.is_some(),
                 self.settings.interface.pane_style,
             );
+            let outer = pane_corners(rect, floating.is_some(), corners, theme);
+            let edge_width = edge.map_or(px(0.), |(width, _)| width);
+            let inner = outer.map(|radius| (*radius - edge_width).max(px(0.)));
             if let Some(terminal) = &terminal {
-                let top = if self.headers_docked() {
-                    px(0.)
-                } else {
-                    corner
-                };
+                let docked = self.headers_docked();
+                let top = |radius| if docked { px(0.) } else { radius };
                 terminal.update(cx, |pane, cx| {
                     pane.set_appearance(opacity, faded_content, cx);
                     pane.set_corners(
                         gpui::Corners {
-                            top_left: top,
-                            top_right: top,
-                            bottom_right: corner,
-                            bottom_left: corner,
+                            top_left: top(inner.top_left),
+                            top_right: top(inner.top_right),
+                            ..inner
                         },
                         cx,
                     );
@@ -1679,6 +1686,7 @@ impl Workspace {
                         .and_then(|id| floating_layouts.get(id).map(|layout| layout.rect))
                         .unwrap_or(rect),
                     inner_width,
+                    inner,
                     overflow,
                     header_fill,
                     opacity,
@@ -1697,11 +1705,6 @@ impl Workspace {
             };
             let highlighted = is_focused && highlighting;
             // A moving highlight is drawn over the panes instead of on one.
-            let edge = pane_edge(
-                theme,
-                floating.is_some(),
-                self.settings.interface.pane_style,
-            );
             let border = match edge {
                 Some(_) if highlighted && animation != HighlightAnimation::Move => tint,
                 Some((_, color)) => color,
@@ -1713,7 +1716,7 @@ impl Workspace {
                 .flex()
                 .flex_col()
                 .overflow_hidden()
-                .rounded(theme.radius())
+                .map(|d| rounded_by(d, outer))
                 .when_some(edge, |d, (width, _)| d.border(width).border_color(border))
                 .when(floating.is_some() && theme.popup_shadows, |d| d.shadow_lg())
                 .children(docked_header.map(|header| div().flex_none().child(header)))
@@ -1862,7 +1865,7 @@ impl Workspace {
         area = add_dividers(self, area, previous_layer, cx);
         area = area.children(header_spots.map(|spots| self.header_pointer(spots, cx)));
         if highlighting {
-            area = area.children(self.render_moving_highlight(gap, theme));
+            area = area.children(self.render_moving_highlight(gap, corners, theme));
         }
         if let Some(Drag::Divider { divider, .. }) = &self.drag {
             area = area.children(self.divider_glow(divider, gpui_window, theme, cx));
@@ -1917,6 +1920,30 @@ impl Workspace {
             .text_size(px(12.))
             .child(button)
             .into_any_element()
+    }
+
+    /// The radii compact panes take at the corners of their area, in a window of `size`. They
+    /// share a center with the window's where the area reaches it, and are square beside the
+    /// sidebar or under the tabs. None with comfortable spacing, whose panes are cards.
+    fn area_corners(&self, size: gpui::Size<Pixels>, theme: &Theme) -> Option<Corners<Pixels>> {
+        if self.settings.interface.pane_style != PaneStyle::Compact {
+            return None;
+        }
+        let radius = self.window_radius.map_or(theme.radius(), |radius| {
+            (radius - px(self.pane_gap())).max(px(0.))
+        });
+        let area = self.area;
+        let near = px(1.);
+        let (left, top) = (area.left() < near, area.top() < near);
+        let right = area.right() > size.width - near;
+        let bottom = area.bottom() > size.height - near;
+        let corner = |reaches: bool| if reaches { radius } else { px(0.) };
+        Some(Corners {
+            top_left: corner(top && left),
+            top_right: corner(top && right),
+            bottom_right: corner(bottom && right),
+            bottom_left: corner(bottom && left),
+        })
     }
 
     fn pane_gap(&self) -> f32 {
@@ -1998,6 +2025,7 @@ impl Workspace {
         session: &str,
         rect: Rect,
         inner_width: f32,
+        corners: Corners<Pixels>,
         overflow: bool,
         fill: Option<u32>,
         opacity: f32,
@@ -2061,12 +2089,14 @@ impl Workspace {
         } else {
             HeaderSpacing::FULL
         };
-        let corner = pane_inner_radius(
+        // Each curve shares its center with the one around it. Compact panes are square where
+        // they meet, but their islands stay as round as on any other pane.
+        let edge = pane_edge(
             theme,
             floating.is_some(),
             self.settings.interface.pane_style,
         );
-        // Each curve shares its center with the one around it.
+        let corner = (theme.radius() - edge.map_or(px(0.), |(width, _)| width)).max(px(0.));
         let island_radius = (corner - px(HEADER_INSET)).max(px(0.));
         let button_radius = (island_radius - px(ISLAND_INSET)).max(px(0.));
         let island = || {
@@ -2180,7 +2210,8 @@ impl Workspace {
         // A docked header drags from anywhere along it. Over a terminal only the title does,
         // as the space between the islands is the terminal's.
         let bar = if docked {
-            bar.rounded_t(corner)
+            bar.rounded_tl(corners.top_left)
+                .rounded_tr(corners.top_right)
                 .bg(surface)
                 .on_mouse_down(MouseButton::Left, press)
                 .child(title)
@@ -2430,8 +2461,6 @@ fn pane_edge(theme: &Theme, floating: bool, style: PaneStyle) -> Option<(Pixels,
     }
 }
 
-/// The radius inside a pane card's edge. The card clips its children to a rectangle,
-/// so anything that fills the card to its edge rounds its own corners by this much.
 /// The space around a pane in its slot. Neighbors each give half the gap; along the area's
 /// edges a tiled pane gives the whole gap, so every gap is the same width. Floating panes
 /// give half all round, which their minimum width allows for.
@@ -2446,9 +2475,40 @@ fn pane_inset(rect: Rect, floating: bool, gap: f32) -> gpui::Edges<f32> {
     }
 }
 
-fn pane_inner_radius(theme: &Theme, floating: bool, style: PaneStyle) -> Pixels {
-    let inset = pane_edge(theme, floating, style).map_or(px(0.), |(width, _)| width);
-    (theme.radius() - inset).max(px(0.))
+/// A pane card's corner radii. Compact tiled panes fill the area like one card, so only the
+/// corners at the area's own take `area`'s radii and the rest are square; with comfortable
+/// spacing there's no `area`, and every corner is Noctalia's.
+///
+/// The card clips its children to a rectangle, so anything that fills it to its edge rounds
+/// its own corners by as much, less the edge's width.
+fn pane_corners(
+    rect: Rect,
+    floating: bool,
+    area: Option<Corners<Pixels>>,
+    theme: &Theme,
+) -> Corners<Pixels> {
+    const EDGE: f64 = 1e-6;
+    let Some(area) = area.filter(|_| !floating) else {
+        return Corners::all(theme.radius());
+    };
+    let (left, top) = (rect.x <= EDGE, rect.y <= EDGE);
+    let right = rect.x + rect.w >= 1. - EDGE;
+    let bottom = rect.y + rect.h >= 1. - EDGE;
+    let corner = |outer: bool, radius| if outer { radius } else { px(0.) };
+    Corners {
+        top_left: corner(top && left, area.top_left),
+        top_right: corner(top && right, area.top_right),
+        bottom_right: corner(bottom && right, area.bottom_right),
+        bottom_left: corner(bottom && left, area.bottom_left),
+    }
+}
+
+fn rounded_by(element: gpui::Div, corners: Corners<Pixels>) -> gpui::Div {
+    element
+        .rounded_tl(corners.top_left)
+        .rounded_tr(corners.top_right)
+        .rounded_br(corners.bottom_right)
+        .rounded_bl(corners.bottom_left)
 }
 
 fn resize_pane(session: &str, divider: &view::Divider) -> (&'static str, Value) {
@@ -3247,7 +3307,31 @@ mod notice_tests {
 
 #[cfg(test)]
 mod pane_inset_tests {
-    use super::{Rect, pane_inset};
+    use super::{Corners, Rect, Theme, pane_corners, pane_inset, px};
+
+    #[test]
+    fn compact_panes_round_only_at_the_areas_corners() {
+        let theme = Theme::from_noctalia(&Default::default());
+        let left = Rect {
+            x: 0.,
+            y: 0.,
+            w: 0.5,
+            h: 1.,
+        };
+        let area = Some(Corners {
+            top_right: px(0.),
+            ..Corners::all(px(20.))
+        });
+        let corners = pane_corners(left, false, area, &theme);
+        assert_eq!([corners.top_left, corners.bottom_left], [px(20.); 2]);
+        assert_eq!([corners.top_right, corners.bottom_right], [px(0.); 2]);
+        let right = pane_corners(Rect { x: 0.5, ..left }, false, area, &theme);
+        assert_eq!([right.top_right, right.bottom_right], [px(0.), px(20.)]);
+        // Cards of their own: comfortable panes and floating ones.
+        let card = Corners::all(theme.radius());
+        assert_eq!(pane_corners(left, false, None, &theme), card);
+        assert_eq!(pane_corners(left, true, area, &theme), card);
+    }
 
     #[test]
     fn tiled_gaps_are_as_wide_at_the_edges_as_between_panes() {

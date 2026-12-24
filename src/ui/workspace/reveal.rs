@@ -369,6 +369,15 @@ impl Workspace {
         if theme.radius() == px(0.) {
             return px(0.);
         }
+        if self.settings.interface.pane_style == PaneStyle::Compact
+            && let Some(window) = self.window_radius
+        {
+            return if window == px(0.) {
+                px(0.)
+            } else {
+                (window - px(self.float_margin())).max(theme.radius_small())
+            };
+        }
         let inside = px(self.float_margin() - self.pane_gap());
         (theme.radius() - inside).max(theme.radius_small())
     }

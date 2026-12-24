@@ -1,6 +1,6 @@
 //! Start rexia: read settings and the Noctalia theme, then open the workspace window.
 use crate::{
-    noctalia,
+    compositor, noctalia,
     notify::Notifier,
     settings::{self, HostConfig, Settings},
     ui::{icons::Assets, theme::Theme, workspace::Workspace},
@@ -114,7 +114,8 @@ pub fn run() -> anyhow::Result<()> {
         .with_assets(Assets)
         .run(move |cx: &mut App| {
             cx.set_global(Theme::resolve(&noctalia::load(), &settings.themes));
-            gpui_wgpu::set_backdrop_blur_style(crate::compositor_blur::detect());
+            gpui_wgpu::set_backdrop_blur_style(compositor::blur());
+            cx.set_global(compositor::WindowRadius(compositor::window_radius()));
             cx.set_global(font_metrics);
             crate::ui::workspace::updates::Updater::global(&settings, &state, cx);
             // rexia quits when its last window closes.

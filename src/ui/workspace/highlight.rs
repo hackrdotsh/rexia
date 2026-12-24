@@ -86,17 +86,30 @@ impl Workspace {
     }
 
     /// A highlight that moves from the previous pane to the focused one, drawn over both.
-    pub(super) fn render_moving_highlight(&self, gap: f32, theme: &Theme) -> Option<AnyElement> {
+    pub(super) fn render_moving_highlight(
+        &self,
+        gap: f32,
+        area: Option<gpui::Corners<gpui::Pixels>>,
+        theme: &Theme,
+    ) -> Option<AnyElement> {
         let (from, to) = self.highlight_motion()?;
         let motion = self.settings.interface.animation.duration();
         let tint = self.highlight_color(theme);
-        let radius = theme.radius();
+        let from_corners = super::pane_corners(from, self.highlight.from_floating, area, theme);
+        let to_corners = super::pane_corners(to, self.highlight.floating, area, theme);
         let width = theme.border_width.max(px(1.));
         let from_inset = super::pane_inset(from, self.highlight.from_floating, gap);
         let to_inset = super::pane_inset(to, self.highlight.floating, gap);
         let place = move |t: f32| {
             let rect = lerp(from, to, t);
             let inset = |from: f32, to: f32| px(from + (to - from) * t);
+            let between = |from: gpui::Pixels, to: gpui::Pixels| from + (to - from) * t;
+            let corners = gpui::Corners {
+                top_left: between(from_corners.top_left, to_corners.top_left),
+                top_right: between(from_corners.top_right, to_corners.top_right),
+                bottom_right: between(from_corners.bottom_right, to_corners.bottom_right),
+                bottom_left: between(from_corners.bottom_left, to_corners.bottom_left),
+            };
             div()
                 .absolute()
                 .left(relative(rect.x as f32))
@@ -108,9 +121,8 @@ impl Workspace {
                 .pb(inset(from_inset.bottom, to_inset.bottom))
                 .pl(inset(from_inset.left, to_inset.left))
                 .child(
-                    div()
+                    super::rounded_by(div(), corners)
                         .size_full()
-                        .rounded(radius)
                         .border(width)
                         .border_color(tint),
                 )

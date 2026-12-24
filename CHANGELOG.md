@@ -14,9 +14,12 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   for, and offer typed text as an answer only once there is some.
 - The command palette, switchers, dialogs and script questions share the sidebar's color,
   opacity and blur.
+- Compact panes are square where they meet each other, the sidebar or the tabs.
 
 ### Fixed
 
+- Compact panes at the window's corners follow the corners the compositor gives the window
+  (umbriel, niri and Hyprland), instead of leaving uneven gaps.
 - Settings' left corners are rounded like its right ones.
 - Rows scrolled to the edge of a list, such as the command palette, no longer show past its
   rounded corners.

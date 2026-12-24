@@ -1085,7 +1085,10 @@ impl Workspace {
             .top(bounds.top())
             .w(bounds.size.width)
             .h(bounds.size.height)
-            .rounded(theme.radius())
+            .when(
+                self.settings.interface.pane_style == crate::settings::PaneStyle::Comfortable,
+                |mark| mark.rounded(theme.radius()),
+            )
             .border_2()
             .border_color(theme.primary)
             .bg(theme.primary.opacity(0.18))
