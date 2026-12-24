@@ -7,6 +7,8 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-24
+
 ### Added
 
 - Choose how programs show their status, in Settings › Interface › Program status: Circles,
@@ -426,7 +428,8 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Packages for Debian, Ubuntu, Fedora, openSUSE and Arch Linux, and an AppImage,
   for x86_64 and aarch64, installed with `curl -fsSL https://rexia.app/install.sh | sh`.
 
-[unreleased]: https://github.com/hackrdotsh/rexia/compare/v0.12.0...HEAD
+[unreleased]: https://github.com/hackrdotsh/rexia/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/hackrdotsh/rexia/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/hackrdotsh/rexia/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/hackrdotsh/rexia/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/hackrdotsh/rexia/compare/v0.9.0...v0.10.0
