@@ -8,7 +8,7 @@ use super::{
 };
 use crate::settings::{
     AnimationStyle, AppLinks, SelectionColor, SidebarGesture, SidebarTextSize, StatusStyle,
-    TabIconColor,
+    TabIconColor, TabStatusPosition,
 };
 use crate::{
     rex::stream::CursorShape,
@@ -1542,6 +1542,19 @@ impl Workspace {
                         "",
                         |s| s.interface.status_labels,
                         |s, v| s.interface.status_labels = v,
+                        theme,
+                        cx,
+                    ),
+                    self.choice_row(
+                        "tab-status",
+                        "Status on tabs",
+                        "",
+                        &[
+                            (TabStatusPosition::Icon, "On icon"),
+                            (TabStatusPosition::Right, "Right"),
+                        ],
+                        self.settings.interface.tab_status,
+                        |s, v| s.interface.tab_status = v,
                         theme,
                         cx,
                     ),

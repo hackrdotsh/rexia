@@ -7,7 +7,7 @@ use std::time::Instant;
 
 /// The room a row leaves between what's last in it and its buttons while they're hidden,
 /// on top of the row's own padding.
-const REST_GAP: f32 = 4.;
+pub(super) const REST_GAP: f32 = 4.;
 
 /// How a row lays out its buttons.
 #[derive(Clone, Copy)]

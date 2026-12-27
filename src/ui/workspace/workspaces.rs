@@ -1120,13 +1120,16 @@ impl Workspace {
                 let own = icon("layout-grid").size(px(14.)).text_color(color);
                 div().px(px(1.5)).child(own).into_any_element()
             });
+        let (mark, end_mark) =
+            status_marks::on_tab(self.workspace_mark(workspace), interface.tab_status);
+        let motion = self.status_motion(cx);
         let icons = tab_icons::with_status(
             Some(icons),
             tab_icons::stack_width(13., tab_icons::icon_limit(interface, true)),
             13.,
-            self.workspace_mark(workspace),
+            mark,
             surface,
-            &self.status_motion(cx),
+            &motion,
             theme,
         );
         let (opened, menu, closed) = (id.clone(), id.clone(), id.clone());
@@ -1166,6 +1169,7 @@ impl Workspace {
                     .whitespace_nowrap()
                     .child(workspace.name.clone()),
             )
+            .children(end_mark.map(|mark| status_marks::beside_text(mark, None, &motion, theme)))
             .child(
                 self.row_actions(
                     &row_key,

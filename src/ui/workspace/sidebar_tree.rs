@@ -4,7 +4,10 @@
 //! the filter; along the top or bottom they run across one row that scrolls sideways.
 use super::{
     SIDEBAR_HOVER, SIDEBAR_SELECTED, Workspace, close_guard, disclosure_color, dragging,
-    hover_card, muted_mark, row_actions::RowEnd, sidebar::sidebar_list, status_marks, tab_icons,
+    hover_card, muted_mark,
+    row_actions::{REST_GAP, RowEnd},
+    sidebar::sidebar_list,
+    status_marks, tab_icons,
 };
 use crate::{
     rex::{host::HostModel, view::View},
@@ -556,7 +559,10 @@ impl Workspace {
             let (label, path) = titles::sidebar_tab_title(window, model);
             // Across the bar a tab shows its title alone, as tab strips do.
             let path = path.filter(|_| !horizontal);
-            let mark = self.tab_mark(index, window, model);
+            let (mark, end_mark) = status_marks::on_tab(
+                self.tab_mark(index, window, model),
+                self.settings.interface.tab_status,
+            );
             let active_fill = theme.overlay(SIDEBAR_SELECTED);
             let (offset, grabbed) = preview.as_ref().map_or((px(0.), false), |preview| {
                 preview.placement(&window_id, cx.reduce_motion())
@@ -650,6 +656,18 @@ impl Workspace {
                     .when(self.tab_muted(index, window.id()), |d| {
                         d.child(muted_mark(theme.text_muted, theme))
                     })
+                    .children(end_mark.map(|mark| {
+                        // Tabs in a row are too narrow for a title and a word.
+                        let mut motion = motion.clone();
+                        motion.labels &= !horizontal;
+                        div()
+                            .relative()
+                            .flex_none()
+                            // In line with the rows that have buttons after it.
+                            .when(!selected, |d| d.mr(px(REST_GAP)))
+                            .child(self.track_bounds(format!("tab-status:{window_id}"), cx))
+                            .child(status_marks::beside_text(mark, None, &motion, theme))
+                    }))
                     // Close, shown while the pointer is on the row.
                     .when(selected, |d| {
                         d.child(

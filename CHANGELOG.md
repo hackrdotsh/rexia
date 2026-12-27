@@ -7,6 +7,11 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Show a tab's status at the right of its row instead of on its icon, in line with sessions,
+  with Settings › Interface › Status on tabs.
+
 ## [0.13.0] - 2026-12-24
 
 ### Added

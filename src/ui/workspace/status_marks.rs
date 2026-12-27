@@ -3,7 +3,7 @@
 use super::{state_color, status_motion::StatusMotion};
 use crate::{
     rex::activity::{BlockedKind, ProgramState},
-    settings::StatusStyle,
+    settings::{StatusStyle, TabStatusPosition},
     ui::{
         components::{dot, tooltip},
         icons::icon,
@@ -154,6 +154,19 @@ pub(super) fn beside_text(
         // Nothing else says what the mark means.
         .tooltip(tooltip(word, None))
         .into_any_element()
+}
+
+/// Split a tab's status into the mark on its icon and the one at the end of its row, of which
+/// it has one at most.
+pub(super) fn on_tab(
+    mark: Option<Mark>,
+    position: TabStatusPosition,
+) -> (Option<Mark>, Option<Mark>) {
+    let mark = mark.filter(|(state, _)| *state != ProgramState::Idle);
+    match position {
+        TabStatusPosition::Icon => (mark, None),
+        TabStatusPosition::Right => (None, mark),
+    }
 }
 
 /// The sign before a status that's spelled out in a line of its own.

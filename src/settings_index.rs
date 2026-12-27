@@ -154,6 +154,7 @@ const NAMES: &[(&str, &str, &str)] = &[
     ),
     ("interface.status_style", "status-style", "Program status"),
     ("interface.status_labels", "status-labels", "Status labels"),
+    ("interface.tab_status", "tab-status", "Status on tabs"),
     (
         "interface.shell_icon_theme",
         "shell-icon-theme",
@@ -601,6 +602,7 @@ pub fn choices(path: &str) -> Vec<Value> {
         "interface.sidebar_gesture" => &["swipe", "alt_swipe", "off"],
         "interface.tab_icon_color" => &["always", "active_panes", "active_tabs", "never"],
         "interface.status_style" => &["circles", "dots", "icons", "plain_icons"],
+        "interface.tab_status" => &["icon", "right"],
         "interface.shell_icon_theme" => &["default", "theme", "accent"],
         "interface.pane_style" => &["comfortable", "compact"],
         "interface.minimized_corner" => &["top_left", "top_right", "bottom_left", "bottom_right"],

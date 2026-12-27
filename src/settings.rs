@@ -221,6 +221,17 @@ pub enum StatusStyle {
     PlainIcons,
 }
 
+/// Where a tab shows its programs' status.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TabStatusPosition {
+    /// On its icon's corner.
+    #[default]
+    Icon,
+    /// At the end of its row, as sessions do.
+    Right,
+}
+
 /// How a colored shell icon is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -582,6 +593,7 @@ pub struct InterfaceSettings {
     pub status_style: StatusStyle,
     /// Say what a status is beside its mark.
     pub status_labels: bool,
+    pub tab_status: TabStatusPosition,
     /// Legacy preference retained for config compatibility; shell icons now follow their pane.
     pub shell_icon_theme: ShellIconTheme,
     /// How many pane icons a tab shows: up to three in vertical tabs, five in horizontal.
@@ -645,6 +657,7 @@ impl Default for InterfaceSettings {
             tab_icon_color: TabIconColor::Always,
             status_style: StatusStyle::Dots,
             status_labels: true,
+            tab_status: TabStatusPosition::Icon,
             shell_icon_theme: ShellIconTheme::Default,
             tab_icons: 3,
             pane_style: PaneStyle::Comfortable,
