@@ -330,6 +330,8 @@ pub struct Workspace {
     /// A host being dragged in Settings: where it was, and where it would drop.
     host_drag: Option<(usize, usize)>,
     sessions_scroll: gpui::ScrollHandle,
+    tab_strip_scroll: gpui::ScrollHandle,
+    tab_strip_scroll_target: Option<tab_strip::ScrollTarget>,
     /// The minimized windows' chips the pointer has been over, by layer.
     chip_hovers: HashMap<String, motion::HoverFade>,
     /// The sidebar rows the pointer has been on, by what they're tracked as.
@@ -601,6 +603,8 @@ impl Workspace {
             slider_drag: None,
             host_drag: None,
             sessions_scroll: gpui::ScrollHandle::new(),
+            tab_strip_scroll: gpui::ScrollHandle::new(),
+            tab_strip_scroll_target: None,
             chip_hovers: HashMap::new(),
             row_hovers: HashMap::new(),
             grip_hovers: HashMap::new(),
@@ -3012,6 +3016,9 @@ impl Render for Workspace {
         } else {
             self.render_panes(&model, window, &theme, cx)
         };
+        if !self.tabs_above() || self.tab_strip_floats() && !self.tab_strip_drawn() {
+            self.tab_strip_scroll_target = None;
+        }
         // With sessions only in the sidebar, the selected one's tabs run above the panes,
         // or float down over them on hover.
         let floating_strip = (self.tab_strip_floats() && self.tab_strip_drawn())

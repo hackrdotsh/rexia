@@ -7,13 +7,13 @@ mod common;
 use common::{Harness, Sessions, focused_text};
 use gpui::{
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
-    Point, point, px,
+    Point, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point, px,
 };
 use rexia::{
     rex::host::HostModel,
-    settings::{SidebarBehavior, SidebarTabs},
+    settings::{Settings, SidebarBehavior, SidebarEdge, SidebarTabs},
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn click(h: &mut Harness, key: &str) {
     let key = key.to_owned();
@@ -90,6 +90,272 @@ fn tabs_of(m: &HostModel, session: &str) -> Vec<String> {
         .get(session)
         .map(|v| v.windows.iter().map(|w| w.id().to_owned()).collect())
         .unwrap_or_default()
+}
+
+fn settings(h: &mut Harness, change: impl FnOnce(&mut Settings) + 'static) {
+    let window = h.window;
+    h.cx.update(|cx| {
+        window
+            .update(cx, |ws, _, cx| ws.update_settings(change, cx))
+            .unwrap()
+    });
+    h.pump();
+}
+
+fn open_tabs(h: &mut Harness, session: &str, count: usize) -> Vec<String> {
+    for _ in 1..count {
+        h.run("client.tab.new", Value::Null);
+    }
+    h.wait("the tabs", |m| {
+        let tabs = tabs_of(m, session);
+        (tabs.len() == count).then_some(tabs)
+    })
+}
+
+fn select_session(h: &mut Harness, session: &str) {
+    h.run("session.select", json!({"session_id": session}));
+    h.wait("the session selected", |m| {
+        (m.selected.as_deref() == Some(session)).then_some(())
+    });
+}
+
+fn wait_tab_in_strip(h: &mut Harness, tab: &str) {
+    let key = format!("side-tab:{tab}");
+    h.wait_ui(&format!("{key} within the strip"), move |ws| {
+        let strip = ws.tab_strip_viewport();
+        let tab = ws.element_bounds(&key)?;
+        (tab.left() >= strip.left() && tab.right() <= strip.right()).then_some(())
+    });
+}
+
+fn wait_new_tab_in_strip(h: &mut Harness) {
+    h.wait_ui("New Tab within the strip", |ws| {
+        let strip = ws.tab_strip_viewport();
+        let new_tab = ws.element_bounds("tab-strip-new-tab")?;
+        (new_tab.right() <= strip.right()).then_some(())
+    });
+}
+
+fn scroll_strip(h: &mut Harness, by: f32) {
+    let strip = h.wait_ui("the tab strip", |ws| ws.element_bounds("tab-strip"));
+    h.input(PlatformInput::Scroll(ScrollEvent {
+        position: strip.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(by))),
+        modifiers: Modifiers::default(),
+        touch_phase: TouchPhase::Moved,
+        source: ScrollSource::Pointer,
+    }));
+    frames(h, 100);
+}
+
+fn tab_before_strip(h: &mut Harness, tab: &str) -> bool {
+    let key = format!("side-tab:{tab}");
+    h.workspace(|ws| {
+        let strip = ws.tab_strip_viewport();
+        ws.element_bounds(&key).unwrap().right() < strip.left()
+    })
+}
+
+#[test]
+fn the_selected_tab_scrolls_into_the_strip() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let control = common::connect(&address);
+    let mut sessions = Sessions::create(&control, "rexia-above-scroll");
+    let session = sessions.ids[0].clone();
+    let mut h = Harness::open(&address, &session, 900., 500.);
+    h.wait("a prompt", |m| {
+        (!focused_text(m).trim().is_empty()).then_some(())
+    });
+    let tabs = open_tabs(&mut h, &session, 9);
+    settings(&mut h, |s| s.interface.sidebar_tabs = SidebarTabs::Above);
+
+    wait_tab_in_strip(&mut h, &tabs[8]);
+    assert!(tab_before_strip(&mut h, &tabs[0]));
+
+    h.run("client.tab.goto", json!({"index": 1}));
+    wait_tab_in_strip(&mut h, &tabs[0]);
+    h.run("client.tab.goto", json!({"index": 9}));
+    wait_tab_in_strip(&mut h, &tabs[8]);
+    wait_new_tab_in_strip(&mut h);
+
+    let other = sessions.add("rexia-above-scroll-two");
+    h.wait("the other session", |m| {
+        m.sessions
+            .iter()
+            .any(|s| s.session_id == other)
+            .then_some(())
+    });
+    select_session(&mut h, &other);
+    let theirs = open_tabs(&mut h, &other, 9);
+    h.run("client.tab.goto", json!({"index": 1}));
+    wait_tab_in_strip(&mut h, &theirs[0]);
+    select_session(&mut h, &session);
+    wait_tab_in_strip(&mut h, &tabs[8]);
+
+    // The user scrolls the last tab out of view and back, then the strip gets narrower.
+    scroll_strip(&mut h, 2400.);
+    scroll_strip(&mut h, -2400.);
+    settings(&mut h, |s| s.interface.sidebar_width += 150.);
+    wait_tab_in_strip(&mut h, &tabs[8]);
+    wait_new_tab_in_strip(&mut h);
+
+    // When the first tab closes, the fifth tab moves out of view at the left edge of the strip.
+    h.run("client.tab.goto", json!({"index": 5}));
+    wait_tab_in_strip(&mut h, &tabs[4]);
+    common::request(
+        &control,
+        "session.close_window",
+        json!({"session_id": session, "window_id": tabs[0]}),
+    )
+    .unwrap();
+    h.wait("the first tab closed", |m| {
+        (!tabs_of(m, &session).contains(&tabs[0])).then_some(())
+    });
+    wait_tab_in_strip(&mut h, &tabs[4]);
+
+    h.run("client.tab.goto", json!({"index": 2}));
+    h.run("client.tab.goto", json!({"index": 1}));
+    wait_tab_in_strip(&mut h, &tabs[1]);
+    scroll_strip(&mut h, -2400.);
+    assert!(tab_before_strip(&mut h, &tabs[1]));
+
+    // Rex selects the previously selected tab, which gets the position of the closed tab.
+    common::request(
+        &control,
+        "session.close_window",
+        json!({"session_id": session, "window_id": tabs[1]}),
+    )
+    .unwrap();
+    h.wait("the next tab selected", |m| {
+        (m.view()?.active_window_id.as_ref() == Some(&tabs[2])).then_some(())
+    });
+    wait_tab_in_strip(&mut h, &tabs[2]);
+}
+
+#[test]
+fn the_selected_tab_is_visible_when_the_strip_returns() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let control = common::connect(&address);
+    let sessions = Sessions::create(&control, "rexia-above-return");
+    let session = sessions.ids[0].clone();
+    let mut h = Harness::open(&address, &session, 900., 500.);
+    h.wait("a prompt", |m| {
+        (!focused_text(m).trim().is_empty()).then_some(())
+    });
+    let tabs = open_tabs(&mut h, &session, 9);
+
+    settings(&mut h, |s| {
+        s.interface.sidebar_tabs = SidebarTabs::Above;
+        s.interface.sidebar = false;
+    });
+    wait_tab_in_strip(&mut h, &tabs[8]);
+    scroll_strip(&mut h, 2400.);
+    let window = h.window;
+    h.cx.update(|cx| {
+        window
+            .update(cx, |ws, _, cx| {
+                ws.new_workspace(Some("rexia-above-return".into()), cx)
+            })
+            .unwrap()
+    });
+    h.wait_ui("the workspace", |ws| ws.workspace_open().then_some(()));
+    frames(&mut h, 100);
+    h.run("session.select", json!({"session_id": session}));
+    h.wait_ui("the session", |ws| (!ws.workspace_open()).then_some(()));
+    wait_tab_in_strip(&mut h, &tabs[8]);
+
+    h.run("client.tab.goto", json!({"index": 1}));
+    settings(&mut h, |s| {
+        s.interface.sidebar = true;
+        s.interface.tab_strip_behavior = SidebarBehavior::Hover;
+    });
+    frames(&mut h, 500);
+    let area = h.workspace(|ws| ws.pane_area());
+    pointer(&mut h, point(area.center().x, area.top() + px(1.)));
+    wait_tab_in_strip(&mut h, &tabs[0]);
+    frames(&mut h, 500);
+    pointer(&mut h, area.center());
+    h.wait_ui("the strip hidden", |ws| {
+        ws.element_bounds("tab-strip").is_none().then_some(())
+    });
+    settings(&mut h, |s| s.interface.sidebar_edge = SidebarEdge::Right);
+    h.run("client.tab.goto", json!({"index": 9}));
+    h.wait("the last tab selected", |m| {
+        (m.view()?.active_window_id.as_ref() == Some(&tabs[8])).then_some(())
+    });
+    let area = h.workspace(|ws| ws.pane_area());
+    pointer(&mut h, point(area.center().x, area.top() + px(1.)));
+    wait_tab_in_strip(&mut h, &tabs[8]);
+
+    frames(&mut h, 500);
+    scroll_strip(&mut h, 2400.);
+    pointer(&mut h, area.center());
+    h.wait_ui("the strip hidden", |ws| {
+        ws.element_bounds("tab-strip").is_none().then_some(())
+    });
+    pointer(&mut h, point(area.center().x, area.top() + px(1.)));
+    wait_tab_in_strip(&mut h, &tabs[8]);
+}
+
+#[test]
+fn sliding_the_sidebar_keeps_manual_scrolling() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let control = common::connect(&address);
+    let mut sessions = Sessions::create(&control, "rexia-above-slide");
+    let session = sessions.ids[0].clone();
+    let other = sessions.add("rexia-above-slide-two");
+    let mut h = Harness::open(&address, &session, 900., 500.);
+    h.wait("a prompt", |m| {
+        (!focused_text(m).trim().is_empty()).then_some(())
+    });
+    let tabs = open_tabs(&mut h, &session, 9);
+    settings(&mut h, |s| s.interface.sidebar_tabs = SidebarTabs::Above);
+    h.run("client.tab.goto", json!({"index": 1}));
+    wait_tab_in_strip(&mut h, &tabs[0]);
+    scroll_strip(&mut h, -2400.);
+    for shown in [false, true] {
+        settings(&mut h, move |s| s.interface.sidebar = shown);
+        frames(&mut h, 500);
+        assert!(tab_before_strip(&mut h, &tabs[0]));
+    }
+
+    // The user visits a session with one tab while the sidebar slides.
+    h.run("client.tab.goto", json!({"index": 9}));
+    wait_tab_in_strip(&mut h, &tabs[8]);
+    settings(&mut h, |s| s.interface.sidebar = false);
+    select_session(&mut h, &other);
+    select_session(&mut h, &session);
+    wait_tab_in_strip(&mut h, &tabs[8]);
+}
+
+#[test]
+fn the_selected_tab_stays_visible_after_a_drag_without_a_new_order() {
+    let Some(address) = common::server() else {
+        return;
+    };
+    let control = common::connect(&address);
+    let sessions = Sessions::create(&control, "rexia-above-drag");
+    let session = sessions.ids[0].clone();
+    let mut h = Harness::open(&address, &session, 930., 500.);
+    h.wait("a prompt", |m| {
+        (!focused_text(m).trim().is_empty()).then_some(())
+    });
+    let tabs = open_tabs(&mut h, &session, 4);
+    settings(&mut h, |s| s.interface.sidebar_tabs = SidebarTabs::Above);
+    wait_tab_in_strip(&mut h, &tabs[3]);
+    let first = format!("side-tab:{}", tabs[0]);
+    let first = h.wait_ui("the first tab", |ws| ws.element_bounds(&first));
+    let from = point(first.right() - px(20.), first.center().y);
+    drag(&mut h, from, point(from.x + px(60.), from.y));
+    frames(&mut h, 500);
+    wait_tab_in_strip(&mut h, &tabs[3]);
+    wait_new_tab_in_strip(&mut h);
 }
 
 #[test]
