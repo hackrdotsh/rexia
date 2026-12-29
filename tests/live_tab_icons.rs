@@ -110,6 +110,7 @@ fn tab_icons_count_color_and_follow_programs() {
         settings(&mut h, move |s| s.interface.tab_icon_color = mode);
         let selected = colored(&icons(&mut h, &first_tab, false));
         let background = colored(&icons(&mut h, &second_tab, false));
+        h.screenshot(&format!("tab-icons-color-{mode:?}"));
         println!("{mode:?}: selected tab {selected:?}, other tab {background:?}");
         seen.push((selected, background));
     }
@@ -128,7 +129,7 @@ fn tab_icons_count_color_and_follow_programs() {
     assert_eq!(shell.program, Program::Shell);
     assert_eq!(
         icon_look(shell, ShellIconTheme::Accent, theme.text, &theme).tile,
-        Some(rexia::ui::theme::color(shell.terminal_colors.unwrap().1))
+        rexia::ui::theme::color(shell.terminal_colors.unwrap().1)
     );
 
     // OSC defaults belong to this pane, not the global theme or another pane.
@@ -142,7 +143,7 @@ fn tab_icons_count_color_and_follow_programs() {
     assert_ne!(items[0].terminal_colors, items[1].terminal_colors);
     let look = icon_look(items[0], ShellIconTheme::Default, theme.text, &theme);
     assert_eq!(look.glyph, rexia::ui::theme::color(0xb6c7d8));
-    assert_eq!(look.tile, Some(rexia::ui::theme::color(0x203040)));
+    assert_eq!(look.tile, rexia::ui::theme::color(0x203040));
     h.screenshot("tab-icons-pane-colors");
 
     // A program in the focused pane changes its icon, first in the stack.

@@ -7,6 +7,10 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Tab icons without color sit on muted tiles of the same shape as the colored ones.
+
 ## [0.14.1] - 2026-12-29
 
 ### Fixed

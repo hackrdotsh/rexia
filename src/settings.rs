@@ -193,7 +193,8 @@ pub enum SidebarGesture {
     Off,
 }
 
-/// Which tab icons draw in their program's colors; the rest draw in the text color.
+/// Which tab icons draw in their program's colors; the rest draw in the text color on a
+/// muted tile.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TabIconColor {

@@ -4,7 +4,6 @@ use crate::{
     rex::{host::HostModel, view::Window},
     settings::{InterfaceSettings, ShellIconTheme, TabIconColor},
     ui::{
-        icons::icon,
         program_icons::tile,
         theme::{Theme, color},
         titles::Program,
@@ -26,11 +25,14 @@ pub struct TabIcon {
     pub terminal_colors: Option<(u32, u32)>,
 }
 
-/// How an icon draws: its glyph's color, and the tile behind it when colored.
+/// How much of the text's color is in a plain icon's tile.
+const PLAIN_TILE: f32 = 0.22;
+
+/// How an icon draws: its glyph's color, and the tile behind it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IconLook {
     pub glyph: Hsla,
-    pub tile: Option<Hsla>,
+    pub tile: Hsla,
 }
 
 /// The icons a tab shows: its focused pane first, then the others in order, up to `limit`.
@@ -71,12 +73,16 @@ pub fn tab_icons(
 }
 
 /// How `item` draws on a tab whose text is `text`. Colored icons sit on a tile of their
-/// program's color, so they read on any tab background; plain ones take the tab's text color.
+/// program's color, so they read on any tab background; plain ones take the tab's text color,
+/// on a muted tile of the same shape.
 pub fn icon_look(item: TabIcon, _shell: ShellIconTheme, text: Hsla, theme: &Theme) -> IconLook {
     if !item.colored {
+        let mut surface = theme.sidebar;
+        surface.a = 1.;
+        let tile = surface.blend(theme.overlay(PLAIN_TILE));
         return IconLook {
-            glyph: text,
-            tile: None,
+            glyph: tile.blend(text),
+            tile,
         };
     }
     let (fg, bg) =
@@ -87,7 +93,7 @@ pub fn icon_look(item: TabIcon, _shell: ShellIconTheme, text: Hsla, theme: &Them
             });
     IconLook {
         glyph: color(fg),
-        tile: Some(color(bg)),
+        tile: color(bg),
     }
 }
 
@@ -136,8 +142,7 @@ fn icon_offset(index: usize, width: f32) -> f32 {
     }
 }
 
-/// Whole tiles layered behind the focused icon. Plain icons have no tile to show behind
-/// another one, so only the front one draws.
+/// Whole tiles layered behind the focused icon.
 pub fn render_icons(
     items: &[TabIcon],
     shell: ShellIconTheme,
@@ -156,39 +161,30 @@ pub fn render_icons(
     let scale = |index: usize| 1. - index as f32 * 0.1;
     let left = |index: usize| front + icon_offset(index, front) - front * scale(index);
     let center = |index: usize| left(index) + front * scale(index) / 2.;
-    let icons = items.iter().enumerate().rev().filter_map(|(index, item)| {
+    let icons = items.iter().enumerate().rev().map(|(index, item)| {
         let tall = height * scale(index);
         let look = icon_look(*item, shell, text, theme);
-        let face = match look.tile {
-            Some(back) => tile::render_behind(
-                item.program.icon(),
-                tall,
-                rgb(back),
-                Some(rgb(look.glyph)),
-                index.checked_sub(1).map(|before| tile::Front {
-                    height: height * scale(before),
-                    offset: center(before) - center(index),
-                    gap: GAP,
-                }),
-            ),
-            None if index == 0 => icon(item.program.icon())
-                .size(px(size))
-                .text_color(look.glyph)
-                .into_any_element(),
-            None => return None,
-        };
-        Some(
-            div()
-                .absolute()
-                .top(px((height - tall) / 2.))
-                .left(px(left(index)))
-                .flex()
-                .items_center()
-                .justify_center()
-                .w(px(front * scale(index)))
-                .h(px(tall))
-                .child(face),
-        )
+        let face = tile::render_behind(
+            item.program.icon(),
+            tall,
+            rgb(look.tile),
+            Some(rgb(look.glyph)),
+            index.checked_sub(1).map(|before| tile::Front {
+                height: height * scale(before),
+                offset: center(before) - center(index),
+                gap: GAP,
+            }),
+        );
+        div()
+            .absolute()
+            .top(px((height - tall) / 2.))
+            .left(px(left(index)))
+            .flex()
+            .items_center()
+            .justify_center()
+            .w(px(front * scale(index)))
+            .h(px(tall))
+            .child(face)
     });
     Some(
         div()
@@ -259,28 +255,27 @@ mod tests {
             colored,
             terminal_colors: Some((0xaabbcc, 0x112233)),
         };
-        assert_eq!(
-            icon_look(shell(false), ShellIconTheme::Accent, text, &theme),
-            IconLook {
-                glyph: text,
-                tile: None
-            }
-        );
-        let accent = icon_look(shell(true), ShellIconTheme::Accent, text, &theme);
-        assert_eq!(accent.tile, Some(color(0x112233)));
-        assert_eq!(accent.glyph, color(0xaabbcc));
-        let themed = icon_look(shell(true), ShellIconTheme::Theme, text, &theme);
-        assert_eq!(themed.tile, Some(color(0x112233)));
-        assert_eq!(themed.glyph, color(0xaabbcc));
-        let artwork = icon_look(shell(true), ShellIconTheme::Default, text, &theme);
-        assert_eq!(artwork.tile, Some(color(0x112233)));
-        let git = TabIcon {
+        let plain = icon_look(shell(false), ShellIconTheme::Accent, text, &theme);
+        assert_eq!(plain.glyph, text);
+        assert_eq!(plain.tile.a, 1.);
+        assert_ne!(plain.tile, color(0x112233));
+        let git = |colored| TabIcon {
             program: Program::Git,
-            colored: true,
+            colored,
             terminal_colors: None,
         };
-        let git = icon_look(git, ShellIconTheme::Accent, text, &theme);
-        assert_eq!(git.tile, Some(color(0xc03d2c)));
+        let plain_git = icon_look(git(false), ShellIconTheme::Accent, text, &theme);
+        assert_eq!(plain_git, plain);
+        let accent = icon_look(shell(true), ShellIconTheme::Accent, text, &theme);
+        assert_eq!(accent.tile, color(0x112233));
+        assert_eq!(accent.glyph, color(0xaabbcc));
+        let themed = icon_look(shell(true), ShellIconTheme::Theme, text, &theme);
+        assert_eq!(themed.tile, color(0x112233));
+        assert_eq!(themed.glyph, color(0xaabbcc));
+        let artwork = icon_look(shell(true), ShellIconTheme::Default, text, &theme);
+        assert_eq!(artwork.tile, color(0x112233));
+        let git = icon_look(git(true), ShellIconTheme::Accent, text, &theme);
+        assert_eq!(git.tile, color(0xc03d2c));
     }
 
     #[test]
