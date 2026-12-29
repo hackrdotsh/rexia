@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # klang, the self-hosted x86_64 runner, does the x86_64 work.
+          # klang, the self-hosted x86_64 runner, builds and publishes.
           - arch: x86_64
             runner: [self-hosted, Linux, X64]
           - arch: aarch64
@@ -116,7 +116,8 @@ jobs:
             image: ubuntu:22.04
             arch: aarch64
             package: "*.AppImage"
-    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || fromJSON('["self-hosted", "Linux", "X64"]') }}
+    # klang takes one job at a time, so the tests run side by side on GitHub's runners.
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v7

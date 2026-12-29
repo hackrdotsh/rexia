@@ -164,9 +164,9 @@ Pushing a `v*` tag that matches the `Cargo.toml` version runs
 `.github/workflows/release.yml`. It builds on Ubuntu 22.04 for x86_64 and
 aarch64, so the packages run on any distribution with glibc 2.35 or newer, tests
 them on Debian, Ubuntu, Fedora, openSUSE, and Arch Linux, and publishes a GitHub release
-with a `SHA256SUMS` file. The x86_64 jobs and the publish job run on a self-hosted runner
+with a `SHA256SUMS` file. The x86_64 build and the publish job run on a self-hosted runner
 labeled `self-hosted`, `Linux`, and `X64`, which needs Docker for their containers; the
-aarch64 jobs run on GitHub's arm64 runners. Tags with a hyphen, such as `v0.2.0-beta.1`, become
+aarch64 build and every package test run on GitHub's runners. Tags with a hyphen, such as `v0.2.0-beta.1`, become
 prereleases, which the install script skips.
 
 `.depot/workflows/nix-cache.yml` builds the Nix package for x86_64 and aarch64 on
