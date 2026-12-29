@@ -369,6 +369,16 @@ mod tests {
     }
 
     #[test]
+    fn every_logo_is_white() {
+        for program in super::super::PROGRAMS.iter().filter(|p| !p.is_shell()) {
+            let ink = program
+                .foreground
+                .unwrap_or_else(|| foreground(program.background));
+            assert_eq!(ink, 0xffffff, "{}", program.id);
+        }
+    }
+
+    #[test]
     fn black_tiles_still_show_their_gradient() {
         let key = Key {
             name: "programs/shell",

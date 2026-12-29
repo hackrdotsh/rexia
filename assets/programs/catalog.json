@@ -46,7 +46,7 @@
       "sdkmanager"
     ],
     "ansi": 10,
-    "background": "3ddc84",
+    "background": "02a95d",
     "foreground": null,
     "kind": "brand",
     "asset": "android.svg",
@@ -367,7 +367,7 @@
       "cloudflared"
     ],
     "ansi": 11,
-    "background": "f38020",
+    "background": "e67402",
     "foreground": null,
     "kind": "brand",
     "asset": "cloudflare.svg",
@@ -700,7 +700,7 @@
       "duckdb"
     ],
     "ansi": 11,
-    "background": "fff000",
+    "background": "b68e06",
     "foreground": null,
     "kind": "brand",
     "asset": "duckdb.svg",
@@ -953,7 +953,7 @@
       "gitlab-runner"
     ],
     "ansi": 11,
-    "background": "fc6d26",
+    "background": "f6671d",
     "foreground": null,
     "kind": "brand",
     "asset": "gitlab.svg",
@@ -996,7 +996,7 @@
       "gopls"
     ],
     "ansi": 14,
-    "background": "00add8",
+    "background": "06a0c8",
     "foreground": null,
     "kind": "brand",
     "asset": "go.svg",
@@ -1131,7 +1131,7 @@
       "brew"
     ],
     "ansi": 11,
-    "background": "fbb040",
+    "background": "c98504",
     "foreground": null,
     "kind": "brand",
     "asset": "homebrew.svg",
@@ -1189,7 +1189,7 @@
       "huggingface"
     ],
     "ansi": 11,
-    "background": "ffd21e",
+    "background": "c68701",
     "foreground": null,
     "kind": "brand",
     "asset": "hugging-face.svg",
@@ -1325,7 +1325,7 @@
       "ipython"
     ],
     "ansi": 11,
-    "background": "f37626",
+    "background": "eb6f1b",
     "foreground": null,
     "kind": "brand",
     "asset": "jupyter.svg",
@@ -1600,7 +1600,7 @@
       "modal"
     ],
     "ansi": 10,
-    "background": "7fee64",
+    "background": "38a90a",
     "foreground": null,
     "kind": "brand",
     "asset": "modal.svg",
@@ -1716,7 +1716,7 @@
       "nextflow"
     ],
     "ansi": 10,
-    "background": "0dc09d",
+    "background": "09a687",
     "foreground": null,
     "kind": "brand",
     "asset": "nextflow.svg",
@@ -1781,7 +1781,7 @@
       "nomad"
     ],
     "ansi": 10,
-    "background": "00ca8e",
+    "background": "0aa876",
     "foreground": null,
     "kind": "brand",
     "asset": "nomad.svg",
@@ -1976,7 +1976,7 @@
       "packer"
     ],
     "ansi": 12,
-    "background": "02a8ef",
+    "background": "029cdf",
     "foreground": null,
     "kind": "brand",
     "asset": "packer.svg",
@@ -2036,7 +2036,7 @@
     ],
     "ansi": 11,
     "background": "36332b",
-    "foreground": "ffcd1f",
+    "foreground": null,
     "kind": "brand",
     "asset": "pixi.svg",
     "source": "https://raw.githubusercontent.com/prefix-dev/pixi/b16d51592d1a1d6c9e402af55f6fe4a45c8c2c03/docs/assets/prefix_logo_light.svg",
@@ -2055,7 +2055,7 @@
       "pnpx"
     ],
     "ansi": 11,
-    "background": "f69220",
+    "background": "d87c04",
     "foreground": null,
     "kind": "brand",
     "asset": "pnpm.svg",
@@ -2569,7 +2569,7 @@
       "shopify"
     ],
     "ansi": 10,
-    "background": "7ab55c",
+    "background": "68a249",
     "foreground": null,
     "kind": "brand",
     "asset": "shopify.svg",
@@ -2589,7 +2589,7 @@
       "snowsql"
     ],
     "ansi": 14,
-    "background": "29b5e8",
+    "background": "0c9fcf",
     "foreground": null,
     "kind": "brand",
     "asset": "snowflake.svg",
@@ -2609,7 +2609,7 @@
     ],
     "ansi": 11,
     "background": "343440",
-    "foreground": "b4befe",
+    "foreground": null,
     "kind": "brand",
     "asset": "sofka.svg",
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/d4b500dc40a8e1043b1581cabb7208892cf35472/svg/sofka.svg",
@@ -2745,7 +2745,7 @@
       "task"
     ],
     "ansi": 10,
-    "background": "29beb0",
+    "background": "06a599",
     "foreground": null,
     "kind": "brand",
     "asset": "task.svg",
@@ -2921,7 +2921,7 @@
       "vault"
     ],
     "ansi": 11,
-    "background": "ffec6e",
+    "background": "ac9209",
     "foreground": null,
     "kind": "brand",
     "asset": "vault.svg",
@@ -3082,7 +3082,7 @@
       "zig"
     ],
     "ansi": 11,
-    "background": "f7a41d",
+    "background": "cc8402",
     "foreground": null,
     "kind": "brand",
     "asset": "zig.svg",

@@ -13,8 +13,8 @@ python3 assets/programs/generate.py --check
 ```
 
 Shell variants follow each pane's terminal foreground/background. Other tiles
-use stable solid backgrounds and a contrasting foreground, including explicit
-white Claude Code, co, and Buildkite marks. Codex uses the OpenAI mark. Pixi uses
+use stable solid backgrounds, darkened where needed so every logo is white, including
+the Claude Code, co, and Buildkite marks. Codex uses the OpenAI mark. Pixi uses
 the user-selected Prefix mark. Clang uses LLVM's dragon with user approval.
 Delta is delta.dev, Sail is LakeSail, and Minimal is minimal.dev.
 
