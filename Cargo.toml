@@ -21,6 +21,7 @@ gpui = { package = "gpui-pre", version = "=0.3.12" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.12", features = ["font-kit", "wayland", "x11"] }
 gpui_wgpu = { package = "gpui-pre-wgpu", version = "=0.3.12" }
 notify = "8"
+resvg = { version = "0.46", default-features = false }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustix = { version = "1", features = ["net"] }
 serde = { version = "1", features = ["derive"] }

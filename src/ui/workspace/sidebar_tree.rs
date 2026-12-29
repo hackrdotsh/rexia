@@ -609,7 +609,6 @@ impl Workspace {
                                 &self.icons_for_tab(window, model, active, true),
                                 self.settings.interface.shell_icon_theme,
                                 if active { theme.text } else { theme.text_muted },
-                                row_surface,
                                 13.,
                                 theme,
                             ),

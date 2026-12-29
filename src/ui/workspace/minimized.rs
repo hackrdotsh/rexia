@@ -33,8 +33,10 @@ const CHIP_GAP: f32 = 8.;
 const BUTTON_GAP: f32 = 2.;
 const ICON_SIZE: f32 = 18.;
 /// How far right of its place beside the icon a chip's title sits to be centered.
-const CENTERING: f32 =
-    (3. * SMALL_ICON_BUTTON_WIDTH + 2. * BUTTON_GAP + CHIP_RIGHT - CHIP_LEFT - ICON_SIZE) / 2.;
+const CENTERING: f32 = (3. * SMALL_ICON_BUTTON_WIDTH + 2. * BUTTON_GAP + CHIP_RIGHT
+    - CHIP_LEFT
+    - crate::ui::program_icons::tile::width(ICON_SIZE))
+    / 2.;
 const TITLE_MAX_WIDTH: f32 = 200.;
 /// Between the chips and the panes' edges.
 const MARGIN: f32 = 12.;

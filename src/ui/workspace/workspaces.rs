@@ -1114,7 +1114,7 @@ impl Workspace {
         let color = if active { theme.text } else { theme.text_muted };
         let shell = interface.shell_icon_theme;
         let icons = icons.unwrap_or_default();
-        let icons = tab_icons::render_icons(&icons, shell, color, surface, 13., theme)
+        let icons = tab_icons::render_icons(&icons, shell, color, 13., theme)
             // One without panes still shows what it is.
             .unwrap_or_else(|| {
                 let own = icon("layout-grid").size(px(14.)).text_color(color);

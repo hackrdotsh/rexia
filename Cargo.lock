@@ -5127,6 +5127,7 @@ dependencies = [
  "image",
  "minisign-verify",
  "notify",
+ "resvg",
  "rustix",
  "rustls",
  "serde",

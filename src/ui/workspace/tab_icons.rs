@@ -5,12 +5,12 @@ use crate::{
     settings::{InterfaceSettings, ShellIconTheme, TabIconColor},
     ui::{
         icons::icon,
+        program_icons::tile,
         theme::{Theme, color},
         titles::Program,
     },
 };
-use gpui::prelude::FluentBuilder;
-use gpui::{AnyElement, BoxShadow, Hsla, IntoElement, ParentElement, Styled, div, px};
+use gpui::{AnyElement, Hsla, IntoElement, ParentElement, Styled, div, px};
 
 /// Vertical tabs show up to three icons; horizontal tabs up to five.
 pub const VERTICAL_MAX: u8 = 3;
@@ -94,8 +94,8 @@ pub fn icon_look(item: TabIcon, _shell: ShellIconTheme, text: Hsla, theme: &Them
 /// The width of a stack of `count` icons of `size`. With a tab's icon limit, titles beside
 /// stacks of different depths line up.
 pub fn stack_width(size: f32, count: u8) -> f32 {
-    let tile = size + 4.;
-    tile + icon_offset(usize::from(count.max(1)) - 1, tile)
+    let width = tile::width(tile_height(size));
+    width + icon_offset(usize::from(count.max(1)) - 1, width)
 }
 
 /// A tab's icons in a column `width` wide, marked with its programs' status.
@@ -115,66 +115,87 @@ pub fn with_status(
         .flex_none()
         .w(px(width))
         .children(icons);
-    status_marks::on_corner(column, size + 4., status, ring, motion, theme).into_any_element()
+    let tile = tile::width(tile_height(size));
+    status_marks::on_corner(column, tile, status, ring, motion, theme).into_any_element()
 }
 
-fn icon_offset(index: usize, tile: f32) -> f32 {
+fn rgb(color: Hsla) -> u32 {
+    u32::from(gpui::Rgba::from(color)) >> 8
+}
+
+/// How tall the tiles are for icons of `size`.
+fn tile_height(size: f32) -> f32 {
+    size + 1.5
+}
+
+/// How far the icon at `index` shows past the front one, for tiles `width` wide.
+fn icon_offset(index: usize, width: f32) -> f32 {
     match index {
         0 => 0.,
-        _ => tile * (0.125 + (index - 1) as f32 * 0.075),
+        _ => width * (0.185 + (index - 1) as f32 * 0.15),
     }
 }
 
-/// Full rounded tiles layered behind the focused icon, which paints last.
+/// Whole tiles layered behind the focused icon. Plain icons have no tile to show behind
+/// another one, so only the front one draws.
 pub fn render_icons(
     items: &[TabIcon],
     shell: ShellIconTheme,
     text: Hsla,
-    background: Hsla,
     size: f32,
     theme: &Theme,
 ) -> Option<AnyElement> {
+    const GAP: f32 = 1.;
+
     if items.is_empty() {
         return None;
     }
-    let tile = size + 4.;
-    let width = tile + icon_offset(items.len() - 1, tile);
-    let icons = items.iter().enumerate().rev().map(|(index, item)| {
+    let height = tile_height(size);
+    let front = tile::width(height);
+    let width = front + icon_offset(items.len() - 1, front);
+    let scale = |index: usize| 1. - index as f32 * 0.1;
+    let left = |index: usize| front + icon_offset(index, front) - front * scale(index);
+    let center = |index: usize| left(index) + front * scale(index) / 2.;
+    let icons = items.iter().enumerate().rev().filter_map(|(index, item)| {
+        let tall = height * scale(index);
         let look = icon_look(*item, shell, text, theme);
-        let scale = 1. - index as f32 * 0.1;
-        let edge = tile * scale;
-        div()
-            .absolute()
-            .top(px((tile - edge) / 2.))
-            .left(px(tile + icon_offset(index, tile) - edge))
-            .flex()
-            .items_center()
-            .justify_center()
-            .size(px(edge))
-            .rounded(px(edge * 0.24))
-            .bg(look.tile.unwrap_or(background))
-            .when(item.colored && index + 1 < items.len(), |tile| {
-                tile.shadow(vec![
-                    BoxShadow::new(px(0.75), px(0.5), theme.shadow.opacity(0.65))
-                        .blur_radius(px(1.5)),
-                ])
-            })
-            .child(
-                icon(item.program.icon())
-                    .size(px(if item.colored {
-                        edge * 0.72
-                    } else {
-                        size * scale
-                    }))
-                    .text_color(look.glyph),
-            )
+        let face = match look.tile {
+            Some(back) => tile::render_behind(
+                item.program.icon(),
+                tall,
+                rgb(back),
+                Some(rgb(look.glyph)),
+                index.checked_sub(1).map(|before| tile::Front {
+                    height: height * scale(before),
+                    offset: center(before) - center(index),
+                    gap: GAP,
+                }),
+            ),
+            None if index == 0 => icon(item.program.icon())
+                .size(px(size))
+                .text_color(look.glyph)
+                .into_any_element(),
+            None => return None,
+        };
+        Some(
+            div()
+                .absolute()
+                .top(px((height - tall) / 2.))
+                .left(px(left(index)))
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(front * scale(index)))
+                .h(px(tall))
+                .child(face),
+        )
     });
     Some(
         div()
             .relative()
             .flex_none()
             .w(px(width))
-            .h(px(tile))
+            .h(px(height))
             .children(icons)
             .into_any_element(),
     )

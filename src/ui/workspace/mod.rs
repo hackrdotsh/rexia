@@ -2178,7 +2178,8 @@ impl Workspace {
                 div()
                     .relative()
                     .flex_none()
-                    .size(px(18.))
+                    .w(px(crate::ui::program_icons::tile::width(18.)))
+                    .h(px(18.))
                     .child(
                         div()
                             .group_hover(grip.clone(), |d| d.invisible())

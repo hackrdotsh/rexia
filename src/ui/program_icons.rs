@@ -77,7 +77,8 @@ pub fn colors(
     })
 }
 
-/// Program badges share flat brand tiles in tabs, headers, cards and lists.
+/// Program badges share brand tiles in tabs, headers, cards and lists. Other icons are
+/// centered in a tile's width, so the text beside them lines up.
 pub fn render_icon(
     name: &'static str,
     side: f32,
@@ -90,7 +91,11 @@ pub fn render_icon(
         tile::render(name, side, background, Some(foreground))
     } else {
         div()
-            .size(px(side))
+            .flex()
+            .flex_none()
+            .justify_center()
+            .w(px(tile::width(side)))
+            .h(px(side))
             .child(super::icons::icon(name).size(px(side)).text_color(text))
             .into_any_element()
     }
