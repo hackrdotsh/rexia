@@ -1,6 +1,6 @@
 # Program icons
 
-`catalog.json` owns the 158 program identities, exact command aliases, flat tile
+`catalog.json` owns the 159 program identities, exact command aliases, flat tile
 colors, source URLs, licenses, adaptation notes, and asset hashes.
 [SOURCES.md](SOURCES.md) lists their provenance. Downloaded artwork is preserved
 in `originals/`; adapted monochrome SVGs are beside this file.
@@ -40,5 +40,5 @@ do not waive third-party trademark rights or separately license every brand.
 Entries without a published asset license say so explicitly; public availability
 is not a copyright grant. The marks identify running programs, not endorsement
 or affiliation. No artwork from Rex's gated icon pack is included: its dinosaur
-is adapted from the public website's app icon. Solid backgrounds and monochrome
+is redrawn from the public website's touch icon. Solid backgrounds and monochrome
 adaptations are client styling, not a claim of compliance with all brand guides.

@@ -91,11 +91,11 @@
     "asset": "apple-container.svg",
     "source": "https://raw.githubusercontent.com/apple/container/16e8d488ee1d9ede35ab9cf21b9973ffdc9361b3/assets/Containerization-Logo.png",
     "license": "Apache-2.0",
-    "notes": "Monochrome trace of the published raster, selecting foreground detail rather than its opaque background; original preserved.",
+    "notes": "Redrawn by hand as a flat vector from the published artwork; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "3f92caa40ce01d43a8169decbcf2469356d76c40ab6383241340c7305ddfa8dd",
-    "sha256": "386f6243a5d09b6e650553f81d79ba0f7e3a36261216a2245055b4604ffa8ce2"
+    "sha256": "08cfbe8d4ab2869701cd04b5eb5225d864d369b160576177e54c7eb43272904c"
   },
   {
     "id": "azure",
@@ -823,11 +823,11 @@
     "asset": "foundation-models.svg",
     "source": "https://developer.apple.com/assets/elements/icons/foundationmodel/foundationmodel-128x128_2x.png",
     "license": "Apple brand asset; no separate asset license stated",
-    "notes": "Monochrome trace of the published raster, selecting foreground detail rather than its opaque background; original preserved.",
+    "notes": "Redrawn by hand as a flat vector from the published artwork; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "acaabc076671628bb9f5f9af7d7e1f938c9ae04e668fc9bf2165cb37af2d1cd9",
-    "sha256": "3cd1fbe6194a282b36bf03488ab0cd74448eb32e000f923e63551bf940e4ee5a"
+    "sha256": "8a2e951f130a45b0877d1384f6f5a5a9425a9dce4eca958792f8d2f196146ee6"
   },
   {
     "id": "fx",
@@ -1099,11 +1099,11 @@
     "asset": "hermes.svg",
     "source": "https://raw.githubusercontent.com/lobehub/lobe-icons/34270bc208d7122778dc00b30bd460f97ea03216/packages/static-svg/icons/hermesagent.svg",
     "license": "MIT",
-    "notes": "Original SVG; displayed as a monochrome mask.",
+    "notes": "Inverted from the original line art, with the hair outlined; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "02d43c0a91fc2ee41f2684fc39613ff6687de29a4b079665bace5303671dd63b",
-    "sha256": "02d43c0a91fc2ee41f2684fc39613ff6687de29a4b079665bace5303671dd63b"
+    "sha256": "76bd36ccc806a1745d8d28f55873159ce6dc7b4eb324a4714d2dae86c9b82e32"
   },
   {
     "id": "heroku",
@@ -1271,11 +1271,11 @@
     "asset": "jj.svg",
     "source": "https://raw.githubusercontent.com/jj-vcs/jj/6f0fc934af3961cbe02ac0a9696bfbeef023ace9/docs/images/jj-logo.svg",
     "license": "Apache-2.0",
-    "notes": "Original SVG with background removed and mark cropped for monochrome display.",
+    "notes": "Original shapes in one color, with the dark areas cut out; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "36461ac6cb98c1652c3f1b40aa021635b90cd69b00199c3055e3dbb68dd32e29",
-    "sha256": "e9247c4f466d48d24258bba5477a9400a7210e46f3a3deaa04487c4c64645b81"
+    "sha256": "f0c0d28cd32a4162ba0062944c83d693aad0b215946f6ad119c9982ed2a9da72"
   },
   {
     "id": "julia",
@@ -1370,11 +1370,11 @@
     "asset": "kakoune.svg",
     "source": "https://raw.githubusercontent.com/mawww/kakoune/a4466920c2a9223d7ba1feff12f02962d67ece3e/doc/kakoune_logo.svg",
     "license": "Unlicense",
-    "notes": "Original SVG; displayed as a monochrome mask.",
+    "notes": "Redrawn by hand as a flat vector from the published artwork; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "2718481268e21ab8ac69aac0d6c5f501fccd8c73489bdc63c8fb3f9c6d6e2ff5",
-    "sha256": "2718481268e21ab8ac69aac0d6c5f501fccd8c73489bdc63c8fb3f9c6d6e2ff5"
+    "sha256": "35bd0989231ec8771c41890cd4d5a0b5e324524e01e48dcb370071ec924573ca"
   },
   {
     "id": "kimi",
@@ -1471,11 +1471,11 @@
     "asset": "maki.svg",
     "source": "https://raw.githubusercontent.com/tontinton/maki/25120936ac8eb1245d5698f839f7be90e318fe19/site/android-chrome-512x512.png",
     "license": "MIT",
-    "notes": "Monochrome trace of the published raster, selecting foreground detail rather than its opaque background; original preserved.",
+    "notes": "Redrawn by hand as a flat vector, without the cloud; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "6a87d145e2bf304ecd6050abb168d6007672163285d30b1ac4c9b8dc7d61b56f",
-    "sha256": "fc9f74c1ca218823ebcce501747b464ddfebcfd4c9f3a31250b28bcdbf1b5a31"
+    "sha256": "9ee0752a970fcb5961b0e6b4954c789b26112469215da9ef7e9130b2953b5e31"
   },
   {
     "id": "mastra",
@@ -1924,11 +1924,11 @@
     "asset": "orbstack.svg",
     "source": "https://orbstack.dev/img/icon128.png",
     "license": "Brand asset; no separate asset license stated",
-    "notes": "Monochrome trace of the published raster, selecting foreground detail rather than its opaque background; original preserved.",
+    "notes": "Redrawn by hand as a flat vector from the published artwork; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "53ab411fea3f430a124e0091fdaa7db08c58a8a864d7e49ca3000b0c64a4077b",
-    "sha256": "7af761d2939af5acbf14242e60bf14b341854e30756a722d1fe966c094536f14"
+    "sha256": "f0e0c7fd5fe22c3dc56f6b15ce7074dd772f515c3009ad49138334944adadbfc"
   },
   {
     "id": "oxide",
@@ -2119,8 +2119,8 @@
     "asset": "porter.svg",
     "source": "https://cdn.prod.website-files.com/643fc03f8c77db037e34a7da/69a746277cfcd2bfe39d7a5f_webclip.png",
     "license": "Brand asset; no separate asset license stated",
-    "notes": "Vector trace of published raster; original preserved.",
-    "sha256": "0705a6406043891c948b299a7fccc7d48497dc7e770a865fdb8d18301a76b3bb",
+    "notes": "Redrawn by hand as a flat vector from the published artwork; original preserved.",
+    "sha256": "6cec6619636d3b78587682effa877088712e709bd1e3298ed212c7ac7f0a65bf",
     "original_source": null,
     "original_sha256": "b0e514a9f3728f8670ef48919abc13965e208c9089699e8ab778cbb455ba2bb6"
   },
@@ -2160,11 +2160,11 @@
     "asset": "prime-agent.svg",
     "source": "https://www.primeintellect.ai/backgrounds/refactor/logo.svg",
     "license": "Brand asset; no separate asset license stated",
-    "notes": "Original SVG with background removed and mark cropped for monochrome display.",
+    "notes": "Original SVG with background removed and mark cropped for monochrome display; the stretched export size removed.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "d92b0b6ab7e68f3027726263ea070b774150fbdca7bd6e49a36d2a279c30faca",
-    "sha256": "c6ceb55944e2f4b7585fb672a0dc746c82749c3def36ba6702ce1927af56c60f"
+    "sha256": "5d6550ff1f469c1d5e1e98f2e52eed43447648cc7fc6a64973b478f6ab745cc6"
   },
   {
     "id": "proto",
@@ -2331,20 +2331,37 @@
     "id": "rex",
     "name": "Rex",
     "commands": [
-      "rex",
-      "rexia"
+      "rex"
     ],
     "ansi": 13,
     "background": "a566c6",
     "foreground": null,
     "kind": "brand",
     "asset": "rex.svg",
-    "source": "https://www.superlogical.com/rex-icon.png",
+    "source": "https://www.superlogical.com/rex-apple-touch-icon.png",
     "license": "Brand asset; no separate asset license stated",
-    "notes": "Monochrome trace of the published raster, selecting foreground detail rather than its opaque background; original preserved.",
-    "sha256": "02a1fbfb1d58c721f0c4f524d0bb06164647899471a4da649a37b50d903264e0",
+    "notes": "Redrawn by hand as a flat vector from the public website's touch icon; original preserved.",
+    "sha256": "636df34a4cf9c14fbf26e3f9d2a088d29f0bb909cfe67d681543ad6e43ba59c4",
     "original_source": null,
-    "original_sha256": "e6220a5527dd77c8040792e725c51d79fb34a70cfdc448db52e119c9fe998f59"
+    "original_sha256": "4af62b034b277e1c413556692438d07cbc76c3b48f1e98fda186ec52339aef16"
+  },
+  {
+    "id": "rexia",
+    "name": "Rexia",
+    "commands": [
+      "rexia"
+    ],
+    "ansi": 14,
+    "background": "14899f",
+    "foreground": "ffffff",
+    "kind": "brand",
+    "asset": "rexia.svg",
+    "source": "resources/dev.hackr.rexia.svg",
+    "license": "Rexia's own app icon",
+    "notes": "The app icon in one color, without its square; original preserved.",
+    "sha256": "434c25b48491765b676b72fd2bbcc219736f55474df791b6007ab92dd8bde58e",
+    "original_source": null,
+    "original_sha256": "f83d260f67dfa5f6c0364c7e6731128201c5c18c325cd1c8c97966d4b092bdc8"
   },
   {
     "id": "ruby",
@@ -2715,11 +2732,11 @@
     "asset": "tart.svg",
     "source": "https://raw.githubusercontent.com/cirruslabs/tart/6430e84ab0bb4f3fede93abb9a91402800b20e06/docs/assets/images/TartLogo.png",
     "license": "FSL-1.1-MIT",
-    "notes": "Monochrome foreground trace from the original project artwork; background and shading excluded for tab-size recognition.",
+    "notes": "Redrawn by hand as a flat vector from the published artwork; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "f871ea7c50fe2f8a1bbadb702e7d5b1423dda22d9fb7404b9b52a21265a45bab",
-    "sha256": "eee6d34ba6e90da143fe206ae38020d49a216176700fc61835c7dfbd99686e54"
+    "sha256": "8d0a98db4b009990fa59efd8d5bbed029498194d4c67d522ba2eef35f28efadd"
   },
   {
     "id": "task",
@@ -3052,11 +3069,11 @@
     "asset": "yazi.svg",
     "source": "https://raw.githubusercontent.com/sxyazi/yazi/d5e4beb6b5212c28d1026d8e7d4ae985dcf174cb/assets/logo.png",
     "license": "MIT",
-    "notes": "Monochrome foreground trace from the original project artwork; background and shading excluded for tab-size recognition.",
+    "notes": "Redrawn by hand as a flat vector from the published artwork; original preserved.",
     "original_source": null,
     "guidelines": null,
     "original_sha256": "7df01d685d6727dcf165f2de5d9145dedca89d38e18f526209a9ec6346ab9915",
-    "sha256": "fc05733dbca9ff26dd1535caf7e0d75beb6a21ab41c1e45ed39c76ae44dd45f0"
+    "sha256": "73e312a6b6de3db69a27da6f97788e7b513b8e5f22561b9f4ab70aaab1ad7627"
   },
   {
     "id": "zig",

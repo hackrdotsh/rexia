@@ -122,7 +122,8 @@ Generated from `catalog.json`. Brand names identify programs, not endorsements.
 | Rclone | brand | CC0-1.0 · [Source](https://github.com/rclone/rclone/blob/8f1c309c8149a734ccc3a0d2ce185b936dbe783a/graphics/logo/svg/logo_symbol_color.svg) |
 | Redis | brand | CC0-1.0 · [Source](https://redis.io/brand-guidelines) |
 | Render | brand | CC0-1.0 · [Source](https://render.com) |
-| Rex | brand | Brand asset; no separate asset license stated · [Source](https://www.superlogical.com/rex-icon.png) |
+| Rex | brand | Brand asset; no separate asset license stated · [Source](https://www.superlogical.com/rex-apple-touch-icon.png) |
+| Rexia | brand | Rexia's own app icon · resources/dev.hackr.rexia.svg |
 | Ruby | brand | CC-BY-SA-2.5 · [Source](https://www.ruby-lang.org/en/about/logo/) |
 | Rust | brand | CC-BY-SA-4.0 · [Source](https://www.rust-lang.org) |
 | Sail | brand | Brand asset; no separate asset license stated · [Source](https://lakesail.com/) |
