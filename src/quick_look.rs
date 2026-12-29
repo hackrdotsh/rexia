@@ -279,6 +279,29 @@ pub fn visible_links(frame: &Frame) -> Vec<VisibleLink> {
     links
 }
 
+/// Drop the blank cells a program padded its link with, so only its label is a link.
+/// A link with no label, such as one over an image, keeps its cells.
+fn trim_padding(frame: &Frame, spans: &mut Vec<LinkSpan>) {
+    let labelled = |row: u16, column: u16| {
+        let cell = &frame.lines[usize::from(row)][usize::from(column)];
+        cell.has(flags::SPACER) || !cell.text.trim().is_empty()
+    };
+    let mut label = spans.iter().enumerate().flat_map(|(index, span)| {
+        span.columns
+            .clone()
+            .filter(|&column| labelled(span.row, column))
+            .map(move |column| (index, column))
+    });
+    let Some(first) = label.next() else {
+        return;
+    };
+    let last = label.last().unwrap_or(first);
+    spans[first.0].columns.start = first.1;
+    spans[last.0].columns.end = last.1 + 1;
+    spans.truncate(last.0 + 1);
+    spans.drain(..first.0);
+}
+
 /// Join only soft-wrapped rows, preserving the cell span of each character.
 /// Program links win over text that happens to look like a path.
 fn links_in_rows(frame: &Frame, rows: Range<usize>) -> Vec<VisibleLink> {
@@ -354,6 +377,9 @@ fn links_in_rows(frame: &Frame, rows: Range<usize>) -> Vec<VisibleLink> {
             });
         }
         previous_uri = Some(&link.uri);
+    }
+    for link in &mut program_links {
+        trim_padding(frame, &mut link.spans);
     }
     result.extend(program_links);
     result.sort_by_key(|link| (link.spans[0].row, link.spans[0].columns.start));

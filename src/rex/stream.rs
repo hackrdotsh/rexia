@@ -1326,6 +1326,33 @@ mod tests {
     }
 
     #[test]
+    fn program_links_leave_out_their_padding() {
+        use crate::quick_look::visible_links;
+        let spans = |label: &str| {
+            let bytes = format!("\x1b]8;;https://a.test\x1b\\{label}\x1b]8;;\x1b\\");
+            let frame = stream_from(bytes.as_bytes(), 8, 4)
+                .frame()
+                .unwrap()
+                .unwrap();
+            visible_links(&frame)
+                .into_iter()
+                .flat_map(|link| link.spans)
+                .map(|span| (span.row, span.columns))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(spans(" a b  "), vec![(0, 1..4)]);
+        assert_eq!(
+            spans("a界  "),
+            vec![(0, 0..3)],
+            "a wide character's both cells"
+        );
+        assert_eq!(spans("one     two  "), vec![(0, 0..8), (1, 0..3)]);
+        assert_eq!(spans("one         "), vec![(0, 0..3)], "padding that wraps");
+        assert_eq!(spans("        two"), vec![(1, 0..3)]);
+        assert_eq!(spans("   "), vec![(0, 0..3)], "no label");
+    }
+
+    #[test]
     fn reflowing_rewraps_text_before_the_server_resizes() {
         let mut state = stream_from(b"0123456789abcdefghij", 20, 4);
         assert_eq!(

@@ -12,6 +12,10 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Show a tab's status at the right of its row instead of on its icon, in line with sessions,
   with Settings › Interface › Status on tabs.
 
+### Fixed
+
+- Ctrl-hovering a program's link no longer underlines the blank cells it's padded with.
+
 ## [0.13.0] - 2026-12-24
 
 ### Added
