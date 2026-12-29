@@ -13,12 +13,36 @@ use super::{
     reveal::{GLOW_STEP, Slide, backdrop_blur, glow_at},
 };
 use crate::{
-    rex::host::HostModel,
+    rex::{host::HostModel, view::View},
     settings::{SidebarBehavior, SidebarEdge},
     ui::{components::small_icon_button, theme::Theme},
 };
-use gpui::{AnimationExt as _, AnyElement, Context, Pixels, Point, Window, div, prelude::*, px};
+use gpui::{
+    AnimationExt as _, AnyElement, Bounds, Context, Pixels, Point, ScrollHandle, Window, canvas,
+    div, point, prelude::*, px,
+};
 use std::time::Duration;
+
+pub(super) struct ScrollTarget {
+    tab: String,
+    index: usize,
+    last: bool,
+    follow: bool,
+    offset: Pixels,
+}
+
+impl ScrollTarget {
+    fn revealed_offset(&self, scroll: &ScrollHandle) -> Option<Pixels> {
+        let row = scroll.bounds_for_item(self.index)?;
+        let viewport = scroll.bounds();
+        let end = if self.last {
+            -scroll.max_offset().x
+        } else {
+            self.offset.min(viewport.right() - row.right())
+        };
+        Some(end.max(viewport.left() - row.left()))
+    }
+}
 
 /// How far past the floating strip the pointer can stray before it hides.
 const SLACK: f32 = 12.;
@@ -274,6 +298,78 @@ impl Workspace {
             .into_any_element()
     }
 
+    /// Before layout, the strip has the bounds of the previous frame.
+    fn reveal_selected_tab(
+        &self,
+        view: Option<&View>,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let entity = cx.entity();
+        let selected = view.and_then(|view| {
+            let tab = view.active_window_id.clone()?;
+            let index = view.windows.iter().position(|window| window.id() == tab)?;
+            Some((tab, index, index + 1 == view.windows.len()))
+        });
+        canvas(
+            move |_, _, cx| entity.update(cx, |ws, cx| ws.scroll_to_tab(selected, cx)),
+            |_, _, _, _| {},
+        )
+        .absolute()
+    }
+
+    fn scroll_to_tab(&mut self, selected: Option<(String, usize, bool)>, cx: &mut Context<Self>) {
+        let Some((tab, index, last)) = selected else {
+            self.tab_strip_scroll_target = None;
+            return;
+        };
+        let follow = self
+            .tab_strip_scroll_target
+            .as_ref()
+            .is_none_or(|target| target.follow || target.tab != tab || target.index != index);
+        let scroll = &self.tab_strip_scroll;
+        let offset = scroll.offset();
+        let target = self.tab_strip_scroll_target.insert(ScrollTarget {
+            tab,
+            index,
+            last,
+            follow,
+            offset: offset.x,
+        });
+        if !follow || self.session_preview.is_some() {
+            return;
+        }
+        let Some(x) = target.revealed_offset(scroll) else {
+            return;
+        };
+        if x == offset.x {
+            return;
+        }
+        target.offset = x;
+        scroll.set_offset(point(x, offset.y));
+        let workspace = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            let _ = workspace.update(cx, |_, cx| cx.notify());
+        });
+    }
+
+    /// GPUI has added the scroll distance to the offset, but has not limited the offset yet.
+    fn tab_strip_scrolled(&mut self) {
+        let scroll = &self.tab_strip_scroll;
+        let x = scroll.offset().x.clamp(-scroll.max_offset().x, px(0.));
+        if let Some(target) = &mut self.tab_strip_scroll_target
+            && target.offset != x
+        {
+            target.offset = x;
+            target.follow =
+                self.session_preview.is_none() && target.revealed_offset(scroll) == Some(x);
+        }
+    }
+
+    /// The visible area of the tabs, for tests.
+    pub fn tab_strip_viewport(&self) -> Bounds<Pixels> {
+        self.tab_strip_scroll.bounds()
+    }
+
     pub(super) fn render_tab_strip(
         &self,
         model: &HostModel,
@@ -287,8 +383,9 @@ impl Workspace {
             .map(|view| view.label.clone())
             .filter(|label| !label.is_empty())
             .unwrap_or_else(|| "No session".into());
-        let tabs = match (&model.selected, model.view()) {
-            (Some(session), Some(view)) if !self.workspace_open() => self.tab_rows(
+        let view = model.view().filter(|_| !self.workspace_open());
+        let tabs = match (&model.selected, view) {
+            (Some(session), Some(view)) => self.tab_rows(
                 self.active,
                 session,
                 view,
@@ -365,9 +462,12 @@ impl Workspace {
                     .items_center()
                     .gap(px(2.))
                     .overflow_x_scroll()
+                    .track_scroll(&self.tab_strip_scroll)
+                    .on_scroll(cx.listener(|ws, _, _, _| ws.tab_strip_scrolled()))
                     .children(tabs)
                     .child(new_tab),
             )
+            .child(self.reveal_selected_tab(view, cx))
             .into_any_element()
     }
 }

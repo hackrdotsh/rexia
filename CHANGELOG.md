@@ -7,6 +7,11 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The tab strip above the panes scrolls to the selected tab when the strip is too narrow to
+  show every tab.
+
 ## [0.14.0] - 2026-12-29
 
 ### Added
