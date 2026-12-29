@@ -11,6 +11,14 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Show a tab's status at the right of its row instead of on its icon, in line with sessions,
   with Settings › Interface › Status on tabs.
+- Rexia has its own program icon instead of sharing Rex's.
+
+### Changed
+
+- Program icons are wide, rounded tiles with a white logo lit from behind, instead of flat
+  squares. They're smaller in the sidebar, and stacked icons have a clear gap between them.
+- Redrew the logos for Apple Container, Foundation Models, Hermes, Jujutsu, Kakoune, Maki,
+  OrbStack, Porter, Prime Agent, Rex, Tart and Yazi, which were cut off or hard to make out.
 
 ### Fixed
 
