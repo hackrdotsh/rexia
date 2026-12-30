@@ -6,6 +6,7 @@ use super::{
     client::{self, Control, Event, Identity},
     data::{self, PROTOCOL, TERMINAL_CREATOR},
     endpoint::{self, Endpoint},
+    pointer::{PointerEvent, PointerQueue},
     prompt,
     stream::{CursorShape, Frame, SelectMode, TermEvent, TerminalState, TerminalTheme, copy_mode},
     view::{SessionSummary, View},
@@ -17,7 +18,7 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Connection {
@@ -407,6 +408,12 @@ pub enum HostCommand {
         payload: Value,
         claim: bool,
     },
+    /// The pointer moving or scrolling over a program that follows it.
+    Pointer {
+        session_id: String,
+        block_id: String,
+        event: PointerEvent,
+    },
     Resize {
         session_id: String,
         block_id: String,
@@ -769,6 +776,27 @@ struct Host {
     keymap_request: Option<Value>,
     theme: Option<TerminalTheme>,
     cursor: Option<CursorShape>,
+    pointers: Pointers,
+}
+
+/// Pointer input for panes whose last report the server hasn't answered yet.
+struct Pointers {
+    /// By block, with its session.
+    queues: HashMap<String, (String, PointerQueue)>,
+    answered: mpsc::UnboundedSender<String>,
+    /// Blocks whose last report was answered.
+    answers: mpsc::UnboundedReceiver<String>,
+}
+
+impl Default for Pointers {
+    fn default() -> Self {
+        let (answered, answers) = mpsc::unbounded_channel();
+        Self {
+            queues: HashMap::new(),
+            answered,
+            answers,
+        }
+    }
 }
 
 async fn run(
@@ -790,6 +818,7 @@ async fn run(
         keymap_request: None,
         theme: None,
         cursor: None,
+        pointers: Pointers::default(),
     };
     let mut token: Option<String> = None;
     let mut retry = 0u32;
@@ -874,6 +903,11 @@ async fn run(
     }
 }
 
+/// The pane closed before the request arrived, so there's nothing left to do.
+fn pane_closed(error: &anyhow::Error) -> bool {
+    client::error_code(error) == Some("not_found")
+}
+
 enum Stop {
     Shutdown,
     Reconnect,
@@ -912,14 +946,17 @@ impl Host {
         tailnet_relay::set(relay);
     }
 
-    fn start_promptable(
+    /// Send a request without holding up what comes after it.
+    fn start_call(
         &self,
         control: &Control,
         method: &str,
         payload: Value,
+        timeout: Duration,
         reply: Option<Reply>,
     ) -> Result<()> {
-        let answer = control.start_call(method, payload, client::ACTION_TIMEOUT)?;
+        let answer = control.start_call(method, payload, timeout)?;
+        let block_event = method == "block.event";
         let shared = self.shared.clone();
         tokio::spawn(async move {
             let result = answer.await;
@@ -931,9 +968,49 @@ impl Host {
                 );
             } else if let Err(error) = result
                 && !client::is_disconnect(&error)
+                && !(block_event && pane_closed(&error))
             {
                 shared.notice(format!("{error:#}"));
             }
+        });
+        Ok(())
+    }
+
+    /// Send a pane's waiting pointer input, and give back the wait for the last of it.
+    fn flush_pointer(
+        &mut self,
+        control: &Control,
+        block_id: &str,
+    ) -> Result<Option<impl Future<Output = Result<client::Reply>> + use<>>> {
+        let Some((session_id, queue)) = self.pointers.queues.get_mut(block_id) else {
+            return Ok(None);
+        };
+        let mut last = None;
+        // The server handles a connection's block events in order.
+        for event in queue.take() {
+            let payload = json!({"session_id": session_id, "block_id": block_id, "event": event});
+            last = Some(control.start_call("block.event", payload, client::REQUEST_TIMEOUT)?);
+        }
+        Ok(last)
+    }
+
+    /// Send a pane's waiting pointer input once nothing is ahead of it, then hold what
+    /// follows until the server answers.
+    fn pace_pointer(&mut self, control: &Control, block_id: &str) -> Result<()> {
+        let Some(last) = self.flush_pointer(control, block_id)? else {
+            self.pointers.queues.remove(block_id);
+            return Ok(());
+        };
+        let (answered, shared) = (self.pointers.answered.clone(), self.shared.clone());
+        let block_id = block_id.to_owned();
+        tokio::spawn(async move {
+            if let Err(error) = last.await
+                && !client::is_disconnect(&error)
+                && !pane_closed(&error)
+            {
+                shared.notice(format!("{error:#}"));
+            }
+            let _ = answered.send(block_id);
         });
         Ok(())
     }
@@ -948,6 +1025,8 @@ impl Host {
         let (control, mut events) =
             Control::connect(&self.endpoint, &self.identity, token.as_deref()).await?;
         *token = control.reconnect_token().map(str::to_owned);
+        // Where the pointer was before a drop is never replayed.
+        self.pointers = Pointers::default();
         let mut floors = Floors::default();
         self.bootstrap(&control, &mut floors)
             .await
@@ -993,6 +1072,9 @@ impl Host {
                     {
                         self.handle_event(&control, &mut floors, event).await?;
                     }
+                }
+                Some(block) = self.pointers.answers.recv() => {
+                    self.pace_pointer(&control, &block)?;
                 }
                 command = commands.recv_async() => {
                     let Ok(command) = command else {
@@ -1506,7 +1588,7 @@ impl Host {
             } if method == "client.action"
                 && control.welcome.api_revision >= client::PROMPT_REVISION =>
             {
-                self.start_promptable(control, &method, payload, reply)?;
+                self.start_call(control, &method, payload, client::ACTION_TIMEOUT, reply)?;
             }
             HostCommand::CallAt {
                 revision,
@@ -1560,9 +1642,7 @@ impl Host {
                 let targets_block = payload.get("block_id").is_some();
                 let result = control.value(&method, payload).await;
                 match (result, reply) {
-                    // The pane closed before the request arrived, so there's nothing left to do.
-                    (Err(error), None)
-                        if targets_block && client::error_code(&error) == Some("not_found") => {}
+                    (Err(error), None) if targets_block && pane_closed(&error) => {}
                     (Ok(value), Some(reply)) => {
                         let _ = reply.send(Ok(value));
                     }
@@ -1587,11 +1667,36 @@ impl Host {
                 if claim && !self.owns(&block_id) {
                     self.claim(control, &session_id, &block_id).await;
                 }
-                if method == "client.key" && control.welcome.api_revision >= client::PROMPT_REVISION
+                // A click or key lands after the movement and scrolling before it.
+                self.flush_pointer(control, &block_id)?;
+                if control.welcome.api_revision >= client::PROMPT_REVISION {
+                    // A key can run an action that waits for an answer from the user.
+                    let timeout = if method == "client.key" {
+                        client::ACTION_TIMEOUT
+                    } else {
+                        client::REQUEST_TIMEOUT
+                    };
+                    self.start_call(control, method, payload, timeout, None)?;
+                } else if let Err(error) = control.call(method, payload).await
+                    && !(method == "block.event" && pane_closed(&error))
                 {
-                    self.start_promptable(control, method, payload, None)?;
-                } else {
-                    control.call(method, payload).await?;
+                    return Err(error);
+                }
+            }
+            HostCommand::Pointer {
+                session_id,
+                block_id,
+                event,
+            } => {
+                let idle = !self.pointers.queues.contains_key(&block_id);
+                let (_, queue) = self
+                    .pointers
+                    .queues
+                    .entry(block_id.clone())
+                    .or_insert_with(|| (session_id, PointerQueue::default()));
+                queue.push(event);
+                if idle {
+                    self.pace_pointer(control, &block_id)?;
                 }
             }
             HostCommand::Resize {

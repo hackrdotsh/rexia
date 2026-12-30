@@ -12,6 +12,11 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Small program icons, as in the sidebar, have larger logos and less glow, so they're
   easier to make out.
 
+### Fixed
+
+- Using the mouse in a program that follows it, such as Vim, no longer delays clicks, keys
+  and scrolling by seconds when the host is on a slow connection.
+
 ## [0.14.2] - 2026-12-29
 
 ### Changed

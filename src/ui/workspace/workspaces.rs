@@ -548,6 +548,16 @@ impl Workspace {
                     claim,
                 });
             }
+            HostCommand::Pointer {
+                block_id, event, ..
+            } => {
+                let (host, session_id) = self.pane_home(&block_id);
+                self.hosts[host].handle.send(HostCommand::Pointer {
+                    session_id,
+                    block_id,
+                    event,
+                });
+            }
             HostCommand::Reconnect => {
                 for host in self.hosts_on_screen() {
                     self.hosts[host].handle.send(HostCommand::Reconnect);

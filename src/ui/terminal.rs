@@ -10,6 +10,7 @@ use super::{
 use crate::rex::images::{Layer, Placement};
 use crate::rex::{
     host::{HostCommand, HostHandle, Owner, PaneCommand, PaneStatus, Scroll},
+    pointer::PointerEvent,
     stream::{CursorShape, Frame, SelectMode, copy_mode, flags},
 };
 use crate::settings::{PaddingFill, SelectionColor};
@@ -498,6 +499,8 @@ pub struct TerminalPane {
     requested: Option<(u16, u16)>,
     /// The mouse button a program is receiving reports for.
     reporting: Option<&'static str>,
+    /// The cell the program last heard the pointer was in.
+    reported: Option<(u16, u16)>,
     selecting: bool,
     /// The cell a Ctrl-click went down on, to open its link when released there.
     link_press: Option<(u16, u16)>,
@@ -604,6 +607,7 @@ impl TerminalPane {
             origin: Point::default(),
             requested: None,
             reporting: None,
+            reported: None,
             selecting: false,
             link_press: None,
             copy_on_select: false,
@@ -1161,17 +1165,22 @@ impl TerminalPane {
     }
 
     fn block_event(&self, kind: &str, payload: serde_json::Value, claim: bool) {
-        let payload = json!({"session_id": self.session_id, "block_id": self.block_id,
-            "event": {"type": kind, "payload": payload}});
-        if claim {
-            self.input("block.event", payload);
-        } else {
-            self.host.send(HostCommand::Call {
-                method: "block.event".into(),
-                payload,
-                reply: None,
-            });
-        }
+        self.host.send(HostCommand::Input {
+            session_id: self.session_id.clone(),
+            block_id: self.block_id.clone(),
+            method: "block.event",
+            payload: json!({"session_id": self.session_id, "block_id": self.block_id,
+                "event": {"type": kind, "payload": payload}}),
+            claim,
+        });
+    }
+
+    fn pointer_event(&self, event: PointerEvent) {
+        self.host.send(HostCommand::Pointer {
+            session_id: self.session_id.clone(),
+            block_id: self.block_id.clone(),
+            event,
+        });
     }
 
     /// Typing returns the view to the live screen and ends a selection.
@@ -1403,19 +1412,31 @@ impl TerminalPane {
         window.focus(&self.focus, cx);
     }
 
-    fn mouse_report(
+    /// Report a button going down or up.
+    fn button_report(
         &mut self,
         action: &str,
-        button: Option<&'static str>,
+        button: &'static str,
         at: (u16, u16),
         mods: &Modifiers,
     ) {
-        let mut payload = json!({"action": action, "x": at.0, "y": at.1,
-            "mods": keys::mods(&Modifiers { shift: false, ..*mods }, false)});
-        if let Some(button) = button {
-            payload["button"] = json!(button);
-        }
+        self.reported = Some(at);
+        let payload = json!({"action": action, "button": button, "x": at.0, "y": at.1,
+            "mods": report_mods(mods)});
         self.block_event("mouse", payload, action == "press");
+    }
+
+    /// Report the pointer in another cell; movement within one says nothing new.
+    fn motion_report(&mut self, button: Option<&'static str>, at: (u16, u16), mods: &Modifiers) {
+        if self.reported.replace(at) == Some(at) {
+            return;
+        }
+        self.pointer_event(PointerEvent::Motion {
+            x: at.0,
+            y: at.1,
+            button,
+            mods: report_mods(mods),
+        });
     }
 
     fn tracking(&self, modifiers: &Modifiers) -> bool {
@@ -1473,7 +1494,7 @@ impl TerminalPane {
         };
         if self.tracking(&event.modifiers) {
             self.reporting = Some(button);
-            self.mouse_report("press", Some(button), at, &event.modifiers);
+            self.button_report("press", button, at, &event.modifiers);
             return;
         }
         let Some(pane) = self.pane() else { return };
@@ -1516,7 +1537,7 @@ impl TerminalPane {
         }
         self.pointer = Some(at);
         if let Some(button) = self.reporting {
-            self.mouse_report("motion", Some(button), at, &event.modifiers);
+            self.motion_report(Some(button), at, &event.modifiers);
             return;
         }
         if self.in_copy_mode() {
@@ -1527,8 +1548,11 @@ impl TerminalPane {
                 pane.send(PaneCommand::SelectTo { x: at.0, y: at.1 });
             }
             cx.notify();
-        } else if self.tracking(&event.modifiers) && event.pressed_button.is_none() {
-            self.mouse_report("motion", None, at, &event.modifiers);
+        } else if !self.tracking(&event.modifiers) {
+            // The next program to follow the pointer hasn't heard where it is.
+            self.reported = None;
+        } else if event.pressed_button.is_none() {
+            self.motion_report(None, at, &event.modifiers);
         }
     }
 
@@ -1561,7 +1585,7 @@ impl TerminalPane {
             return;
         }
         if let Some(button) = self.reporting.take() {
-            self.mouse_report("release", Some(button), at, &event.modifiers);
+            self.button_report("release", button, at, &event.modifiers);
             return;
         }
         if self.selecting {
@@ -1663,14 +1687,11 @@ impl TerminalPane {
             }
             let at = self.cell_at(position);
             // Up is negative for Rex, as for the terminal engine.
-            let step = -whole.signum();
-            for _ in 0..whole.unsigned_abs().min(8) {
-                self.block_event(
-                    "wheel",
-                    json!({"x": at.0, "y": at.1, "delta_x": 0, "delta_y": step}),
-                    false,
-                );
-            }
+            self.pointer_event(PointerEvent::Wheel {
+                x: at.0,
+                y: at.1,
+                lines: -whole.clamp(-8, 8),
+            });
             return true;
         }
         if whole != 0 {
@@ -1678,6 +1699,15 @@ impl TerminalPane {
         }
         !((whole > 0 && at_top) || (whole < 0 && at_bottom))
     }
+}
+
+/// The modifiers a mouse report carries. Shift is the terminal's own, for selecting.
+fn report_mods(modifiers: &Modifiers) -> String {
+    let modifiers = Modifiers {
+        shift: false,
+        ..*modifiers
+    };
+    keys::mods(&modifiers, false)
 }
 
 impl Focusable for TerminalPane {
