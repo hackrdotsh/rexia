@@ -16,7 +16,9 @@ const MIN_LIGHTNESS: f32 = 0.22;
 /// Blur radii, as fractions of the tile's height.
 const BLOOM_BLUR: f32 = 0.045;
 const HALO_BLUR: f32 = 0.13;
-const BLOOM_OPACITY: f32 = 0.75;
+/// The heights where a tile is drawn wholly as a small one, and wholly as a large one.
+const SMALL: f32 = 16.;
+const LARGE: f32 = 32.;
 /// Tiles are drawn this many times larger than they show, so they stay smooth between pixels.
 const OVERSAMPLE: f32 = 2.;
 /// Shell tiles follow their pane's colors, which programs can change endlessly.
@@ -37,6 +39,34 @@ pub fn foreground(background: u32) -> u32 {
 /// The width of a tile `height` tall.
 pub const fn width(height: f32) -> f32 {
     height * RATIO
+}
+
+/// How a tile's logo and light change with its size. At a few pixels, a logo needs the
+/// tile's room and a glow only blurs it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Detail {
+    /// The most of the tile's height that a logo's width and height take.
+    logo_width: f32,
+    logo_height: f32,
+    bloom: f32,
+    halo: f32,
+}
+
+impl Detail {
+    /// From 0 for a small tile to 100 for a large one, `height` tall on screen.
+    fn level(height: f32) -> u8 {
+        (((height - SMALL) / (LARGE - SMALL)).clamp(0., 1.) * 100.).round() as u8
+    }
+
+    fn at(level: u8) -> Self {
+        let between = |small: f32, large: f32| small + (large - small) * f32::from(level) / 100.;
+        Self {
+            logo_width: between(0.8, 0.63),
+            logo_height: between(0.66, 0.42),
+            bloom: between(0.2, 0.75),
+            halo: between(0.5, 1.),
+        }
+    }
 }
 
 /// The tile in front of another one, which hides part of it.
@@ -70,6 +100,7 @@ pub fn render_behind(
             background,
             ink,
             height: (height * scale).round() as u32,
+            detail: Detail::level(height),
             front: front.map(|front| {
                 let sides = |length: f32| pixels(length + 2. * front.gap);
                 [
@@ -94,6 +125,8 @@ struct Key {
     ink: u32,
     /// In drawn pixels, as are the lengths below.
     height: u32,
+    /// Its [`Detail`]'s level.
+    detail: u8,
     /// The width, height and offset of the shape to cut out, gap included.
     front: Option<[i32; 3]>,
 }
@@ -113,7 +146,8 @@ fn cached(key: Key) -> Option<Arc<RenderImage>> {
 fn draw(key: Key) -> Option<Arc<RenderImage>> {
     let height = key.height.max(1);
     let width = width(height as f32).round() as u32;
-    let logo = Logo::load(key.name)?.mask(width, height)?;
+    let detail = Detail::at(key.detail);
+    let logo = Logo::load(key.name)?.mask(width, height, detail)?;
     let tall = height as f32;
     let bloom = blur(&logo, width as usize, tall * BLOOM_BLUR);
     let halo = blur(&logo, width as usize, tall * HALO_BLUR);
@@ -130,8 +164,8 @@ fn draw(key: Key) -> Option<Arc<RenderImage>> {
         let gradient = mix(top, bottom, (y as f32 + 0.5) / tall);
         for x in 0..width {
             let index = (y * width + x) as usize;
-            let mut lit = over(gradient, halo_color, halo[index]);
-            lit = over(lit, bloom_color, bloom[index] * BLOOM_OPACITY);
+            let mut lit = over(gradient, halo_color, halo[index] * detail.halo);
+            lit = over(lit, bloom_color, bloom[index] * detail.bloom);
             lit = over(lit, rgb(key.ink), logo[index]);
             let [r, g, b] = lit.map(byte);
             let (across, down) = (x as f32 - width as f32 / 2., y as f32 - tall / 2.);
@@ -216,10 +250,10 @@ impl Logo {
 
     /// The logo's coverage of each pixel of a tile. Logos much wider than they are tall grow
     /// into its width.
-    fn mask(&self, width: u32, height: u32) -> Option<Vec<f32>> {
+    fn mask(&self, width: u32, height: u32, detail: Detail) -> Option<Vec<f32>> {
         let (ink_width, ink_height) = (self.size.0 / self.side, self.size.1 / self.side);
-        let by_width = 0.63 / ink_width;
-        let by_height = (0.35 / ink_height).max(0.42);
+        let by_width = detail.logo_width / ink_width;
+        let by_height = (0.35 / ink_height).max(detail.logo_height);
         let scale = by_width.min(by_height) * height as f32 / self.side;
         let mut pixmap = tiny_skia::Pixmap::new(width, height)?;
         let transform = tiny_skia::Transform::from_row(
@@ -355,9 +389,11 @@ mod tests {
     #[test]
     fn every_logo_draws_inside_its_tile() {
         let (width, height) = (108, 80);
-        for program in super::super::PROGRAMS {
+        let details = [Detail::at(0), Detail::at(100)];
+        let every = super::super::PROGRAMS.iter();
+        for (program, detail) in every.flat_map(|p| details.map(|detail| (p, detail))) {
             let mask = Logo::load(program.icon)
-                .and_then(|logo| logo.mask(width, height))
+                .and_then(|logo| logo.mask(width, height, detail))
                 .unwrap_or_else(|| panic!("{} doesn't draw", program.id));
             assert!(mask.iter().any(|alpha| *alpha > 0.5), "{}", program.id);
             for (index, alpha) in (0u32..).zip(&mask) {
@@ -385,6 +421,7 @@ mod tests {
             background: 0x000000,
             ink: 0xffffff,
             height: 40,
+            detail: Detail::level(20.),
             front: None,
         };
         let tile = draw(key).unwrap();

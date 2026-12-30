@@ -81,7 +81,8 @@ pub fn icon_look(item: TabIcon, _shell: ShellIconTheme, text: Hsla, theme: &Them
         surface.a = 1.;
         let tile = surface.blend(theme.overlay(PLAIN_TILE));
         return IconLook {
-            glyph: tile.blend(text),
+            // Muted text is too faint for a logo this small.
+            glyph: tile.blend(text).blend(theme.text.opacity(0.5)),
             tile,
         };
     }

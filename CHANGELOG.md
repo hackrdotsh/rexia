@@ -7,6 +7,11 @@ and Rexia adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Small program icons, as in the sidebar, have larger logos and less glow, so they're
+  easier to make out.
+
 ## [0.14.2] - 2026-12-29
 
 ### Changed
